@@ -1,54 +1,101 @@
-# NUYRA
+# NUYRA — AI assistant with memory and tool calling
 
-Твоя AI-помічниця в браузері. Пиши українською чи англійською — NUYRA відповість тією ж мовою.
+NUYRA is a browser-based AI chat assistant built with **Python, FastAPI and SQLite**, powered by an LLM through the **Groq API**. It keeps several conversations at once, remembers them after a restart, and calls real tools instead of guessing (date & time, a safe calculator, live weather).
 
-## Що вміє
+It answers in the language the user writes in — **English or Ukrainian**.
 
-- 💬 веде кілька розмов одночасно — кожна у своєму чаті
-- ✨ сама придумує назву для кожного чату
-- 💾 пам'ятає всі розмови, навіть після перезапуску
-- 🛠 знає точну дату й час, рахує без помилок і підказує погоду в будь-якому місті
-- 📝 гарно форматує відповіді: списки, жирний текст, код
-- ⧉ ↻ × копіювання, перегенерація й видалення повідомлень
-- 🌙 має світлу й темну тему
-- 📱 зручно відкривається на телефоні
+> Personal project. The same architecture (LLM + tools + persistent memory) is what I use to build customer-support and FAQ chatbots for businesses.
 
-## Як запустити
+## Features
 
-1. Завантаж проєкт:
-   ```bash
-   git clone https://github.com/annaprotsek/nuyra-chat.git
-   cd nuyra-chat
-   ```
+- **Multiple chats** — each conversation lives in its own thread
+- **Auto-generated chat titles** from the first message
+- **Persistent memory** — all chats are stored in SQLite and survive restarts
+- **Tool calling (AI agent)** — the model decides when to call a tool:
+  - current date and time
+  - safe calculator (AST-based, no `eval()`, guards against huge powers)
+  - weather for any city via Open-Meteo (no API key needed)
+- **Message actions** — copy, regenerate, delete
+- **Markdown rendering** — lists, bold text, code blocks
+- **Light and dark theme**, mobile-friendly layout
 
-2. Підготуй усе потрібне (один раз):
-   ```powershell
-   python -m venv .venv
-   .venv\Scripts\Activate.ps1
-   pip install -r requirements.txt
-   ```
+## Tech stack
 
-3. Отримай безкоштовний ключ на [console.groq.com/keys](https://console.groq.com/keys)
-   і створи файл `.env` з таким рядком:
-   ```
-   GROQ_API_KEY=твій_ключ
-   ```
+| Layer | Technology |
+|---|---|
+| Backend | Python, FastAPI, Uvicorn |
+| LLM | Groq API (`openai/gpt-oss-120b`), function / tool calling |
+| Storage | SQLite |
+| External API | Open-Meteo (weather), httpx |
+| Frontend | Single-page HTML + vanilla JavaScript |
 
-4. Запусти чат:
-   ```bash
-   uvicorn app:app --reload
-   ```
-   і відкрий у браузері **http://127.0.0.1:8000** 🎉
+## How it works
 
-## Як відкрити з телефону
+```
+Browser (static/index.html)
+   │  REST: /chats, /chats/{id}/messages, /regenerate
+   ▼
+FastAPI (app.py) ──► Groq LLM ──► tool call? ──► tools.py (datetime / calculator / weather)
+   │                    ▲                              │
+   │                    └──────── tool result ─────────┘
+   ▼
+SQLite (db.py) — chats and messages
+```
 
-Телефон і комп'ютер мають бути в одній Wi-Fi мережі.
+The agent loop allows up to 5 consecutive tool calls per answer, then returns the final reply.
 
-1. Запусти чат так:
-   ```bash
-   uvicorn app:app --host 0.0.0.0
-   ```
-2. Дізнайся адресу комп'ютера командою `ipconfig` (рядок `IPv4`, щось на зразок `192.168.0.105`).
-3. Відкрий на телефоні `http://192.168.0.105:8000`.
+## API
 
-> ⚠️ Поки в чаті немає пароля, тому відкривай його так лише вдома.
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/chats` | list chats |
+| POST | `/chats` | create a chat |
+| DELETE | `/chats/{chat_id}` | delete a chat |
+| GET | `/chats/{chat_id}/messages` | chat history |
+| POST | `/chats/{chat_id}/messages` | send a message, get the AI reply |
+| POST | `/chats/{chat_id}/regenerate` | regenerate the last reply |
+| DELETE | `/messages/{message_id}` | delete a message |
+
+## Run locally
+
+```bash
+git clone https://github.com/annaprotsek/nuyra-chat.git
+cd nuyra-chat
+python -m venv .venv
+# Windows: .venv\Scripts\Activate.ps1   |   macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+Get a free API key at [console.groq.com/keys](https://console.groq.com/keys) and create a `.env` file:
+
+```
+GROQ_API_KEY=your_key
+```
+
+Start the server:
+
+```bash
+uvicorn app:app --reload
+```
+
+Open **http://127.0.0.1:8000**.
+
+### Open from your phone (same Wi-Fi)
+
+```bash
+uvicorn app:app --host 0.0.0.0
+```
+
+Find your computer's IPv4 address (`ipconfig` on Windows) and open `http://<that-ip>:8000` on the phone.
+
+> There is no login yet, so only expose it on a trusted home network.
+
+## Roadmap
+
+- Answer questions from uploaded documents (PDF / notes)
+- Web search tool
+- Authentication and deployment
+
+## Author
+
+Anna Protsyk — AI chatbot & automation developer.

@@ -7,11 +7,14 @@
 4. Шматки разом з ембедингами кладемо в Qdrant. Локально файл не зберігаємо.
 5. На питання теж рахуємо ембединг, і Qdrant сам знаходить найближчі шматки.
 
+У кожного чату своя база знань: у payload кожної точки лежить chat_id,
+і всі функції нижче працюють лише з файлами одного чату — вони не змішуються.
+
 Кожен документ у Qdrant — це кілька точок (points), по одній на шматок.
 У payload кожної точки лежить doc_id, тож документ можна знайти або видалити цілком.
 
-З терміналу:  python knowledge.py               — список документів
-              python knowledge.py файл.pdf      — завантажити файл
+З терміналу:  python knowledge.py 5             — список документів чату 5
+              python knowledge.py 5 файл.pdf    — завантажити файл у чат 5
 """
 
 import hashlib
@@ -19,6 +22,7 @@ import io
 import logging
 import sys
 import uuid
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -102,9 +106,13 @@ def embed(texts, task_type):
 
 # ---------- 3. робота з Qdrant ----------
 
-def match(key, value):
-    """Фільтр Qdrant: точки, у яких payload[key] == value."""
-    return models.Filter(must=[models.FieldCondition(key=key, match=models.MatchValue(value=value))])
+def match(**conditions):
+    """Фільтр Qdrant: точки, у яких усі payload[key] == value.
+    Наприклад, match(chat_id=5, chunk=0) — перші шматки документів чату 5."""
+    return models.Filter(must=[
+        models.FieldCondition(key=key, match=models.MatchValue(value=value))
+        for key, value in conditions.items()
+    ])
 
 
 def ensure_collection(vector_size):
@@ -113,42 +121,64 @@ def ensure_collection(vector_size):
             COLLECTION,
             vectors_config=models.VectorParams(size=vector_size, distance=models.Distance.COSINE),
         )
+    # індекс на chat_id — щоб пошук «лише в цьому чаті» був швидким;
+    # якщо індекс уже є, Qdrant просто нічого не змінить
+    qdrant().create_payload_index(COLLECTION, "chat_id", models.PayloadSchemaType.INTEGER)
 
 
-def list_documents():
-    """Усі документи бази: беремо лише перший шматок кожного (chunk == 0) —
+def scroll_all(scroll_filter):
+    """Усі точки під фільтром (без векторів). scroll віддає їх порціями —
+    гортаємо, доки не закінчаться."""
+    points, offset = [], None
+    while True:
+        batch, offset = qdrant().scroll(
+            COLLECTION, scroll_filter=scroll_filter, limit=100,
+            offset=offset, with_payload=True, with_vectors=False,
+        )
+        points += batch
+        if offset is None:
+            return points
+
+
+def list_documents(chat_id):
+    """Документи бази знань чату: беремо лише перший шматок кожного (chunk == 0) —
     у ньому записано назву файлу, кількість шматків і час завантаження."""
     if not qdrant().collection_exists(COLLECTION):
         return []
-    documents, offset = [], None
-    while True:  # scroll віддає точки порціями — гортаємо, доки не закінчаться
-        points, offset = qdrant().scroll(
-            COLLECTION, scroll_filter=match("chunk", 0), limit=100,
-            offset=offset, with_payload=True, with_vectors=False,
-        )
-        documents += [
-            # .get — у файлів, завантажених до появи поля size, його немає
-            {key: p.payload.get(key) for key in ("doc_id", "file", "chunks", "size", "uploaded_at")}
-            for p in points
-        ]
-        if offset is None:
-            break
+    documents = [
+        {key: p.payload.get(key) for key in ("doc_id", "file", "chunks", "size", "uploaded_at")}
+        for p in scroll_all(match(chat_id=chat_id, chunk=0))
+    ]
     return sorted(documents, key=lambda d: d["uploaded_at"], reverse=True)
 
 
-def delete_document(doc_id):
-    """Видаляє всі шматки документа. Повертає False, якщо такого документа немає."""
+def count_files_by_chat():
+    """{chat_id: кількість файлів} — для скріпки біля назви чату в бічній панелі."""
+    if not qdrant().collection_exists(COLLECTION):
+        return {}
+    return Counter(p.payload.get("chat_id") for p in scroll_all(match(chunk=0)))
+
+
+def delete_document(chat_id, doc_id):
+    """Видаляє всі шматки документа з бази чату. False — якщо такого документа там немає."""
     if not qdrant().collection_exists(COLLECTION):
         return False
-    if not qdrant().count(COLLECTION, count_filter=match("doc_id", doc_id)).count:
+    selector = match(chat_id=chat_id, doc_id=doc_id)
+    if not qdrant().count(COLLECTION, count_filter=selector).count:
         return False
-    qdrant().delete(COLLECTION, points_selector=models.FilterSelector(filter=match("doc_id", doc_id)))
+    qdrant().delete(COLLECTION, points_selector=models.FilterSelector(filter=selector))
     return True
 
 
-def add_document(filename, data):
-    """Завантажує файл у базу знань і повертає опис документа.
-    Файл з такою самою назвою замінюється новою версією.
+def delete_chat_documents(chat_id):
+    """Видаляє всю базу знань чату — коли видаляють сам чат."""
+    if qdrant().collection_exists(COLLECTION):
+        qdrant().delete(COLLECTION, points_selector=models.FilterSelector(filter=match(chat_id=chat_id)))
+
+
+def add_document(chat_id, filename, data):
+    """Завантажує файл у базу знань чату і повертає опис документа.
+    Файл з такою самою назвою в цьому чаті замінюється новою версією.
     Помилки у файлі (не той формат, порожній, завеликий) — ValueError з поясненням."""
     filename = Path(filename).name  # без шляху, лише назва
     if Path(filename).suffix.lower() not in ALLOWED_EXTENSIONS:
@@ -173,17 +203,20 @@ def add_document(filename, data):
     vectors = embed([c["text"] for c in chunks], "RETRIEVAL_DOCUMENT")
     ensure_collection(len(vectors[0]))
 
-    # стару версію з такою ж назвою (або цей самий файл) прибираємо, щоб не було дублікатів
-    for old in list_documents():
+    # стару версію з такою ж назвою (або цей самий файл) у цьому чаті прибираємо,
+    # щоб не було дублікатів; в інших чатах його копії лишаються
+    for old in list_documents(chat_id):
         if old["file"] == filename or old["doc_id"] == doc_id:
-            delete_document(old["doc_id"])
+            delete_document(chat_id, old["doc_id"])
 
     uploaded_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
     qdrant().upsert(COLLECTION, points=[
         models.PointStruct(
-            id=str(uuid.uuid5(uuid.NAMESPACE_URL, f"{doc_id}#{number}")),
+            # у id є chat_id: той самий файл у двох чатах — різні точки
+            id=str(uuid.uuid5(uuid.NAMESPACE_URL, f"{chat_id}/{doc_id}#{number}")),
             vector=vector,
             payload={
+                "chat_id": chat_id,
                 "doc_id": doc_id,
                 "file": filename,
                 "page": chunk["page"],
@@ -202,12 +235,14 @@ def add_document(filename, data):
 
 # ---------- 4. пошук ----------
 
-def search(query, top_k=3):
-    """Знаходить top_k шматків, найближчих за змістом до питання."""
+def search(chat_id, query, top_k=3):
+    """Знаходить top_k шматків бази знань чату, найближчих за змістом до питання."""
     if not qdrant().collection_exists(COLLECTION):
         return []
     query_vector = embed([query], "RETRIEVAL_QUERY")[0]
-    points = qdrant().query_points(COLLECTION, query=query_vector, limit=top_k).points
+    points = qdrant().query_points(
+        COLLECTION, query=query_vector, query_filter=match(chat_id=chat_id), limit=top_k,
+    ).points
     return [
         {"file": p.payload["file"], "page": p.payload["page"], "text": p.payload["text"]}
         for p in points
@@ -215,10 +250,13 @@ def search(query, top_k=3):
 
 
 if __name__ == "__main__":
-    for path in sys.argv[1:]:
-        doc = add_document(path, Path(path).read_bytes())
+    if len(sys.argv) < 2 or not sys.argv[1].isdigit():
+        sys.exit("Використання: python knowledge.py <номер_чату> [файл.pdf ...]")
+    chat_id = int(sys.argv[1])
+    for path in sys.argv[2:]:
+        doc = add_document(chat_id, path, Path(path).read_bytes())
         print(f"Завантажено {doc['file']}: {doc['chunks']} шматків")
-    documents = list_documents()
-    print(f"У базі знань {len(documents)} документ(ів):")
+    documents = list_documents(chat_id)
+    print(f"У базі знань чату {chat_id} {len(documents)} документ(ів):")
     for doc in documents:
         print(f"  {doc['file']}  ({doc['chunks']} шматків, {doc['uploaded_at']}, id {doc['doc_id']})")

@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>NUYRA — завантаження файлів у чат</title>
+</head>
+<body>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;family=Unbounded:wght@600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#6a3df0}a:hover{color:#7c4dff}
+</style>
+<div style="position: relative; width: 100%; min-height: 1350px; display: flex; flex-wrap: wrap; background: #faf7ff; color: #2e1a47; font-family: Manrope, system-ui, sans-serif; font-size: 15px; line-height: 1.55">
+
+<aside style="flex: 1 1 280px; min-height: 1350px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px; padding: 20px 16px 16px; background: #ffffff; border-right: 1px solid #e6dcfa">
+<div style="display: flex; align-items: center; gap: 10px; padding: 0 4px">
+<div style="width: 34px; height: 34px; border-radius: 10px; background: #7c4dff; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c.7 5.2 4.3 8.8 9.5 9.5-5.2.7-8.8 4.3-9.5 9.5-.7-5.2-4.3-8.8-9.5-9.5 5.2-.7 8.8-4.3 9.5-9.5z" fill="#fff"></path></svg></div>
+<span style="font-family: Unbounded, Manrope, sans-serif; font-weight: 700; font-size: 19px; letter-spacing: 0.06em; color: #2e1a47; flex: 1">NUYRA</span>
+<button type="button" aria-label="Згорнути панель" style="width: 44px; height: 44px; border: 0; border-radius: 12px; background: transparent; color: #6e5f8c; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"></rect><path d="M9 4v16"></path></svg></button>
+</div>
+
+<button type="button" style="height: 46px; border: 0; border-radius: 14px; background: #7c4dff; color: #fff; font: 700 15px Manrope, sans-serif; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; box-shadow: 0 6px 16px rgba(124, 77, 255, 0.25)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Новий чат</button>
+
+<label style="display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border-radius: 12px; background: #f5f1fe; color: #6e5f8c"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Пошук у чатах</span><input type="search" placeholder="Пошук у чатах" style="flex: 1; min-width: 0; border: 0; background: transparent; color: #2e1a47; font: 500 14px Manrope, sans-serif; outline: none"></label>
+
+<nav aria-label="Чати" style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+<div style="padding: 4px 10px 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #6e5f8c">Сьогодні</div>
+<button type="button" aria-current="page" style="display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: #efe8fd; color: #2e1a47; font: 700 14px Manrope, sans-serif; text-align: left; cursor: pointer"><span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Вектори в R</span><span title="Файлів у базі знань чату: 2" style="flex-shrink: 0; display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 700; color: #6a3df0"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"></path></svg>2</span></button>
+<button type="button" style="display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: #2e1a47; font: 500 14px Manrope, sans-serif; text-align: left; cursor: pointer"><span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Датафрейми й фільтрація</span><span title="Файлів у базі знань чату: 1" style="flex-shrink: 0; display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 700; color: #6e5f8c"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"></path></svg>1</span></button>
+<div style="padding: 14px 10px 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #6e5f8c">Цього тижня</div>
+<button type="button" style="display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: #2e1a47; font: 500 14px Manrope, sans-serif; text-align: left; cursor: pointer"><span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Підготовка до лабораторної 3</span><span title="Файлів у базі знань чату: 3" style="flex-shrink: 0; display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 700; color: #6e5f8c"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"></path></svg>3</span></button>
+<button type="button" style="display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: #2e1a47; font: 500 14px Manrope, sans-serif; text-align: left; cursor: pointer"><span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Що таке p-value простими словами</span></button>
+</nav>
+
+
+
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px">
+<div style="width: 36px; height: 36px; border-radius: 50%; background: #d9c8ff; color: #3b1d78; font-weight: 800; display: flex; align-items: center; justify-content: center">А</div>
+<span style="flex: 1; font-weight: 600; font-size: 14px">Аня</span>
+<button type="button" aria-label="Налаштування" style="width: 44px; height: 44px; border: 0; border-radius: 12px; background: transparent; color: #6e5f8c; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg></button>
+</div>
+</aside>
+
+<main style="flex: 999 1 560px; min-width: 0; min-height: 1350px; display: flex; flex-direction: column">
+<header style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-height: 68px; padding: 12px 24px; box-sizing: border-box; border-bottom: 1px solid #e6dcfa; background: #faf7ff">
+<div style="flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column">
+<h1 style="margin: 0; font-size: 17px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Вектори в R</h1>
+<span style="font-size: 13px; color: #6e5f8c">2 файли в базі знань цього чату</span>
+</div>
+<div role="tablist" aria-label="Розділи чату" style="display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: #f5f1fe"><button type="button" role="tab" aria-selected="false" style="height: 40px; padding: 0 16px; border: 0; border-radius: 10px; background: transparent; color: #6e5f8c; font: 600 14px Manrope, sans-serif; display: flex; align-items: center; gap: 7px; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"></path></svg>Розмова</button><button type="button" role="tab" aria-selected="true" style="height: 40px; padding: 0 16px; border: 0; border-radius: 10px; background: #ffffff; color: #2e1a47; font: 700 14px Manrope, sans-serif; box-shadow: 0 1px 3px rgba(46, 26, 71, 0.12); display: flex; align-items: center; gap: 7px; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"></path><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"></path></svg>База знань<span style="min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 999px; background: #efe8fd; color: #6a3df0; font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center">2</span></button></div>
+<button type="button" aria-label="Перемкнути тему" style="width: 44px; height: 44px; border: 1px solid #e6dcfa; border-radius: 12px; background: #ffffff; color: #6e5f8c; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"></path></svg></button>
+<button type="button" aria-label="Більше дій" style="width: 44px; height: 44px; border: 1px solid #e6dcfa; border-radius: 12px; background: #ffffff; color: #6e5f8c; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg></button>
+</header>
+
+<div style="flex: 1; width: 100%; max-width: 980px; margin: 0 auto; box-sizing: border-box; padding: 32px 32px 40px; display: flex; flex-direction: column; gap: 28px">
+<div style="display: flex; align-items: flex-start; gap: 14px; padding: 16px 18px; border-radius: 16px; background: #efe8fd">
+<span style="flex-shrink: 0; width: 36px; height: 36px; border-radius: 10px; background: #7c4dff; color: #fff; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"></path><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"></path></svg></span>
+<div style="display: flex; flex-direction: column; gap: 2px"><b style="font-size: 15px">Своя база знань у кожного чату</b><span style="font-size: 14px; color: #6e5f8c">Файли звідси бачить тільки чат «Вектори в R». В іншому чаті — інші файли, вони не змішуються.</span></div>
+</div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 36px 24px; border: 2px solid #7c4dff; border-radius: 22px; background: #efe8fd; text-align: center; box-shadow: 0 0 0 6px rgba(124, 77, 255, 0.12)">
+<div style="width: 60px; height: 60px; border-radius: 18px; background: #7c4dff; color: #fff; display: flex; align-items: center; justify-content: center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"></path></svg></div>
+<b style="font-size: 18px; color: #2e1a47">Відпусти, щоб додати файли</b>
+<span style="font-size: 14px; color: #6a3df0">Файли додаються по черзі — можна далі працювати в чаті</span>
+</div>
+
+<section aria-label="Завантаження" style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 12px"><h2 style="margin: 0; flex: 1; font-size: 16px; font-weight: 700">Завантаження</h2><span style="font-size: 13px; color: #6e5f8c">1 з 4 готово</span><button type="button" style="height: 36px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: #6a3df0; font: 700 13px Manrope, sans-serif; cursor: pointer">Скасувати все</button></div>
+<div style="border: 1px solid #e6dcfa; border-radius: 18px; background: #ffffff">
+<div style="display: flex; align-items: center; gap: 14px; padding: 16px 20px; border-bottom: 1px solid #e6dcfa;">
+<div style="flex-shrink: 0; width: 40px; height: 46px; border-radius: 8px; background: #efe8fd; color: #6a3df0; font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center">PDF</div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; align-items: baseline; gap: 10px"><span style="flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Лекція_4_Регресія.pdf</span><span style="font-size: 12px; color: #6e5f8c">2,4 МБ</span></div>
+<div role="progressbar" aria-valuenow="64" aria-valuemin="0" aria-valuemax="100" aria-label="Прогрес Лекція_4_Регресія.pdf" style="height: 6px; border-radius: 999px; background: #efe8fd; overflow: hidden"><div style="width: 64%; height: 6px; border-radius: 999px; background: #7c4dff"></div></div>
+<span style="font-size: 13px; color: #6a3df0; font-weight: 600">Розбиваю на фрагменти · 64%</span>
+</div>
+<button type="button" aria-label="Скасувати завантаження" style="flex-shrink: 0; width: 44px; height: 44px; border: 0; border-radius: 12px; background: transparent; color: #6e5f8c; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+</div>
+<div style="display: flex; align-items: center; gap: 14px; padding: 16px 20px; border-bottom: 1px solid #e6dcfa;">
+<div style="flex-shrink: 0; width: 40px; height: 46px; border-radius: 8px; background: #efe8fd; color: #6a3df0; font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center">MD</div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; align-items: baseline; gap: 10px"><span style="flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Конспект_датафрейми.md</span><span style="font-size: 12px; color: #6e5f8c">18 КБ</span></div>
+<div role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100" aria-label="Прогрес Конспект_датафрейми.md" style="height: 6px; border-radius: 999px; background: #efe8fd; overflow: hidden"><div style="width: 0%; height: 6px; border-radius: 999px; background: #7c4dff"></div></div>
+<span style="font-size: 13px; color: #6e5f8c">У черзі</span>
+</div>
+<button type="button" aria-label="Прибрати з черги" style="flex-shrink: 0; width: 44px; height: 44px; border: 0; border-radius: 12px; background: transparent; color: #6e5f8c; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+</div>
+<div style="display: flex; align-items: center; gap: 14px; padding: 16px 20px; border-bottom: 1px solid #e6dcfa;">
+<div style="flex-shrink: 0; width: 40px; height: 46px; border-radius: 8px; background: #fde8ef; color: #b4235a; font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center">PDF</div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; align-items: baseline; gap: 10px"><span style="flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Скан_підручника.pdf</span><span style="font-size: 12px; color: #6e5f8c">6,8 МБ</span></div>
+
+<span style="font-size: 13px; color: #d6336c; font-weight: 600">Не вдалося прочитати текст — схоже, це скан без текстового шару</span>
+</div>
+<button type="button" style="flex-shrink: 0; height: 40px; padding: 0 14px; border: 1px solid #e6dcfa; border-radius: 10px; background: transparent; color: #2e1a47; font: 700 13px Manrope, sans-serif; cursor: pointer">Спробувати ще</button>
+</div>
+<div style="display: flex; align-items: center; gap: 14px; padding: 16px 20px;">
+<div style="flex-shrink: 0; width: 40px; height: 46px; border-radius: 8px; background: #efe8fd; color: #6a3df0; font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center">TXT</div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; align-items: baseline; gap: 10px"><span style="flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Лабораторна_3_завдання.txt</span><span style="font-size: 12px; color: #6e5f8c">9 КБ</span></div>
+<div role="progressbar" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100" aria-label="Прогрес Лабораторна_3_завдання.txt" style="height: 6px; border-radius: 999px; background: #efe8fd; overflow: hidden"><div style="width: 100%; height: 6px; border-radius: 999px; background: #7c4dff"></div></div>
+<span style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #6a3df0; font-weight: 600"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>Готово · 8 фрагментів</span>
+</div>
+
+</div>
+</div>
+</section>
+
+<section aria-label="Твої файли" style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 16px; font-weight: 700">Твої файли</h2>
+<div style="border: 1px solid #e6dcfa; border-radius: 18px; background: #ffffff; overflow-x: auto">
+<div style="min-width: 640px">
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 120px 130px 190px; gap: 16px; align-items: center; padding: 12px 20px; border-bottom: 1px solid #e6dcfa; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #6e5f8c"><span>Назва</span><span>Фрагменти</span><span>Додано</span><span></span></div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 120px 130px 190px; gap: 16px; align-items: center; padding: 14px 20px; border-bottom: 1px solid #e6dcfa;">
+<div style="display: flex; align-items: center; gap: 14px; min-width: 0"><div style="flex-shrink: 0; width: 40px; height: 46px; border-radius: 8px; background: #efe8fd; color: #6a3df0; font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center">PDF</div><div style="min-width: 0; display: flex; flex-direction: column"><span style="font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Cheatsheet_base_R.pdf</span><span style="font-size: 12px; color: #6e5f8c">1,2 МБ</span></div></div>
+<span style="font-size: 14px">24</span>
+<span style="font-size: 14px; color: #6e5f8c">12.11.2026</span>
+<div style="display: flex; justify-content: flex-end; gap: 6px">
+<button type="button" style="height: 40px; padding: 0 14px; border: 1px solid #e6dcfa; border-radius: 10px; background: transparent; color: #6a3df0; font: 700 13px Manrope, sans-serif; cursor: pointer">Запитати про файл</button>
+<button type="button" aria-label="Видалити Cheatsheet_base_R.pdf" style="width: 40px; height: 40px; border: 0; border-radius: 10px; background: transparent; color: #6e5f8c; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg></button>
+</div>
+</div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 120px 130px 190px; gap: 16px; align-items: center; padding: 14px 20px;">
+<div style="display: flex; align-items: center; gap: 14px; min-width: 0"><div style="flex-shrink: 0; width: 40px; height: 46px; border-radius: 8px; background: #efe8fd; color: #6a3df0; font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center">TXT</div><div style="min-width: 0; display: flex; flex-direction: column"><span style="font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Лабораторна_3_завдання.txt</span><span style="font-size: 12px; color: #6e5f8c">9 КБ</span></div></div>
+<span style="font-size: 14px">8</span>
+<span style="font-size: 14px; color: #6e5f8c">20.11.2026</span>
+<div style="display: flex; justify-content: flex-end; gap: 6px">
+<button type="button" style="height: 40px; padding: 0 14px; border: 1px solid #e6dcfa; border-radius: 10px; background: transparent; color: #6a3df0; font: 700 13px Manrope, sans-serif; cursor: pointer">Запитати про файл</button>
+<button type="button" aria-label="Видалити Лабораторна_3_завдання.txt" style="width: 40px; height: 40px; border: 0; border-radius: 10px; background: transparent; color: #6e5f8c; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg></button>
+</div>
+</div>
+</div>
+</div>
+</section>
+</div>
+
+
+</main>
+</div>
+</body>
+</html>

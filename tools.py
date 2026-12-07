@@ -98,11 +98,12 @@ def get_weather(city):
 
 # ---------- 📚 база знань (документи в Qdrant) ----------
 
-def search_knowledge(query):
-    """Шукає в завантажених документах шматки, найближчі за змістом до питання
-    (логіка — у knowledge.py)."""
-    results = knowledge.search(query)
-    return results or "У базі знань нічого не знайдено"
+def search_knowledge(query, chat_id):
+    """Шукає в документах цього чату шматки, найближчі за змістом до питання
+    (логіка — у knowledge.py). chat_id підставляє сервер, а не модель —
+    тож модель фізично не може зазирнути в базу знань іншого чату."""
+    results = knowledge.search(chat_id, query)
+    return results or "У базі знань цього чату нічого не знайдено"
 
 
 # ---------- опис інструментів для моделі ----------
@@ -153,7 +154,7 @@ TOOLS = [
         "function": {
             "name": "search_knowledge",
             "description": (
-                "Пошук у базі знань — документах, які користувач завантажив "
+                "Пошук у базі знань цього чату — документах, які користувач завантажив "
                 "(їхній список є в system prompt). Викликай, коли питання може "
                 "стосуватися цих документів. Повертає шматки тексту з назвою файлу і сторінкою."
             ),
@@ -179,11 +180,14 @@ FUNCTIONS = {
 }
 
 
-def run_tool(name, arguments_json):
+def run_tool(name, arguments_json, chat_id=None):
     """Викликає інструмент за назвою, яку обрала модель.
+    chat_id — чат, у якому йде розмова: його отримує лише search_knowledge.
     Помилку повертаємо моделі текстом — вона сама пояснить її користувачу."""
     try:
         arguments = json.loads(arguments_json or "{}")
+        if name == "search_knowledge":
+            arguments["chat_id"] = chat_id  # навіть якщо модель щось вигадала — перезаписуємо
         result = FUNCTIONS[name](**arguments)
     except Exception as error:
         result = f"Помилка: {error}"

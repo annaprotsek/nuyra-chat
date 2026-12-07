@@ -14,27 +14,27 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Unbounded:wght@600;700&display=swap" rel="stylesheet">
   <style>
-    /* біло-фіолетово-бузкова палітра */
+    /* біло-фіолетово-бузкова палітра (design/DESIGN.md) */
     :root {
       --bg: #faf7ff;          /* фон сторінки */
       --panel: #ffffff;       /* бічна панель, картки, поле вводу */
-      --field: #f5f1fe;       /* пошук, шапка блоку коду */
-      --soft: #efe8fd;        /* м'які бузкові плашки: активний чат, аватар NUYRA */
+      --soft: #efe8fd;        /* активний пункт, чипи, аватар NUYRA */
+      --soft-2: #f5f1fe;      /* поле пошуку, фон вкладок, шапка коду */
       --text: #2e1a47;
       --muted: #6e5f8c;
       --border: #e6dcfa;
       --dashed: #d6c7f7;      /* рамка зони перетягування */
-      --accent: #7c4dff;      /* кнопки, твої повідомлення */
-      --accent-text: #6a3df0; /* фіолетовий текст на світлому */
+      --accent: #7c4dff;      /* кнопки, бульбашка користувача */
+      --accent-text: #6a3df0; /* фіолетовий текст */
       --on-accent: #ffffff;
       --dot-2: #9c78ff;
       --dot-3: #b388ff;
       --avatar-bg: #d9c8ff;
       --avatar-text: #3b1d78;
       --shadow: rgba(46, 26, 71, 0.07);
+      --tab-shadow: rgba(46, 26, 71, 0.12);
       --error: #d6336c;
       --error-soft: #fde8ef;  /* плашка файлу, який не вдалося додати */
-      --error-text: #b4235a;
       --font: Manrope, system-ui, -apple-system, "Segoe UI", sans-serif;
       --font-logo: Unbounded, Manrope, sans-serif;
       --font-code: "JetBrains Mono", Consolas, ui-monospace, monospace;
@@ -43,17 +43,17 @@
     [data-theme="dark"] {
       --bg: #120d1c;
       --panel: #1b1428;
-      --field: #221a33;
       --soft: #2a2042;
+      --soft-2: #221a33;
       --text: #efe8ff;
       --muted: #a99cc6;
       --border: #30264a;
       --dashed: #3f3360;
       --accent-text: #c4a6ff;
       --shadow: rgba(0, 0, 0, 0.35);
+      --tab-shadow: rgba(0, 0, 0, 0.4);
       --error: #ff7aa2;
       --error-soft: rgba(255, 122, 162, 0.14);
-      --error-text: #ff7aa2;
       color-scheme: dark;
     }
 
@@ -71,10 +71,12 @@
     button:disabled { opacity: 0.5; cursor: default; }
     :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     svg { flex-shrink: 0; }
+    [hidden] { display: none !important; }
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
     /* квадратна кнопка-іконка 44×44 */
     .icon-btn {
+      flex-shrink: 0;
       width: 44px;
       height: 44px;
       border-radius: 12px;
@@ -83,13 +85,29 @@
       align-items: center;
       justify-content: center;
     }
-    .icon-btn:hover { color: var(--text); background: var(--field); }
+    .icon-btn:hover { color: var(--text); background: var(--soft-2); }
     .icon-btn.bordered { border: 1px solid var(--border); background: var(--panel); }
-    .icon-btn.bordered:hover { background: var(--field); }
+    .icon-btn.bordered:hover { background: var(--soft-2); }
+
+    .primary-btn {
+      height: 46px;
+      padding: 0 22px;
+      border-radius: 14px;
+      background: var(--accent);
+      color: var(--on-accent);
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .primary-btn:hover { filter: brightness(1.08); }
+    .primary-btn.raised { box-shadow: 0 6px 16px rgba(124, 77, 255, 0.25); }
+    .primary-btn.small { height: 44px; padding: 0 18px; border-radius: 12px; font-size: 14px; }
 
     /* ---------- бічна панель ---------- */
     #sidebar {
-      width: 292px;  /* у 280px не вміщається вкладка «База знань» з лічильником */
+      width: 280px;
       flex-shrink: 0;
       display: flex;
       flex-direction: column;
@@ -123,7 +141,7 @@
       height: 44px;
       padding: 0 14px;
       border-radius: 12px;
-      background: var(--field);
+      background: var(--soft-2);
       color: var(--muted);
     }
     .search:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -139,7 +157,7 @@
     .search input::placeholder { color: var(--muted); }
 
     /* список чатів, згрупований за датою */
-    #chat-list { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -4px; padding: 0 4px; }
+    #chat-list { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -4px; padding: 0 4px; display: flex; flex-direction: column; gap: 2px; }
     .group-label {
       padding: 14px 10px 6px;
       font-size: 12px;
@@ -149,52 +167,77 @@
       color: var(--muted);
     }
     .group-label:first-child { padding-top: 4px; }
-    .chat-item { display: flex; align-items: center; border-radius: 10px; margin-bottom: 2px; }
-    .chat-item:hover { background: var(--field); }
-    .chat-item.active { background: var(--soft); }
-    .chat-title {
-      flex: 1;
-      min-width: 0;
+    .chat-item {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
       height: 40px;
       padding: 0 12px;
+      border-radius: 10px;
       font-weight: 500;
       font-size: 14px;
       text-align: left;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;  /* довга назва обрізається трьома крапками */
     }
-    .chat-item.active .chat-title { font-weight: 700; }
+    .chat-item:hover { background: var(--soft-2); }
+    .chat-item[aria-current="page"] { background: var(--soft); font-weight: 700; }
+    .chat-item-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    /* скріпка з кількістю файлів у базі знань чату */
+    .clip { flex-shrink: 0; display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 700; color: var(--muted); }
+    .chat-item[aria-current="page"] .clip { color: var(--accent-text); }
     .list-empty { padding: 8px 10px; font-size: 13px; color: var(--muted); }
 
-    /* хрестик видалення: видно при наведенні */
-    .delete-x {
-      opacity: 0;
-      width: 32px;
-      height: 32px;
-      margin-right: 4px;
-      border-radius: 8px;
-      color: var(--muted);
+    .profile { display: flex; align-items: center; gap: 10px; padding: 4px; min-height: 44px; }
+    .avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: var(--avatar-bg);
+      color: var(--avatar-text);
+      font-weight: 800;
       display: flex;
       align-items: center;
       justify-content: center;
     }
-    .delete-x:hover { color: var(--error); }
-    .chat-item:hover .delete-x,
-    .chat-item.active .delete-x,
-    .delete-x:focus-visible { opacity: 1; }
+    .profile-name { flex: 1; font-weight: 600; font-size: 14px; }
 
-    /* вкладки «Чати / База знань» */
-    .tabs {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 4px;
-      padding: 4px;
-      border-radius: 14px;
-      background: var(--field);
+    /* ---------- шапка чату ---------- */
+    #main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      min-height: 68px;
+      padding: 12px 24px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
     }
+    .menu-btn, #mobile-new-chat { display: none !important; }
+    body.sidebar-collapsed .menu-btn { display: flex !important; }
+    #mobile-new-chat { background: var(--soft); color: var(--accent-text); }
+    .heading { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; }
+    #chat-title { margin: 0; font-size: 17px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #chat-subtitle { font-size: 13px; color: var(--muted); }
+    .title-input {
+      width: 100%;
+      height: 30px;
+      padding: 0 8px;
+      margin-left: -9px;
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      outline: none;
+      background: var(--panel);
+      color: var(--text);
+      font: 700 17px var(--font);
+    }
+    [data-theme="dark"] .moon, [data-theme="light"] .sun { display: none; }
+
+    /* вкладки «Розмова | База знань» */
+    .chat-tabs { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--soft-2); }
     .tab {
       height: 40px;
+      padding: 0 16px;
       border-radius: 10px;
       color: var(--muted);
       font-weight: 600;
@@ -210,7 +253,7 @@
       background: var(--panel);
       color: var(--text);
       font-weight: 700;
-      box-shadow: 0 1px 3px rgba(46, 26, 71, 0.12);
+      box-shadow: 0 1px 3px var(--tab-shadow);
     }
     .count-badge {
       min-width: 20px;
@@ -226,105 +269,44 @@
       justify-content: center;
     }
     .count-badge:empty { display: none; }
-    /* вміст вкладки займає все місце між вкладками і профілем */
-    .tab-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 20px; }
-    .tab-panel[hidden] { display: none; }
+    .tabs-mobile { display: none; }
 
-    .primary-btn {
-      height: 46px;
+    /* меню «Більше дій» */
+    .menu-wrap { position: relative; }
+    .dropdown {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      z-index: 20;
+      min-width: 220px;
+      padding: 6px;
+      border: 1px solid var(--border);
       border-radius: 14px;
-      background: var(--accent);
-      color: var(--on-accent);
-      font-weight: 700;
+      background: var(--panel);
+      box-shadow: 0 12px 32px var(--shadow);
       display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      box-shadow: 0 6px 16px rgba(124, 77, 255, 0.25);
+      flex-direction: column;
+      gap: 2px;
     }
-    .primary-btn:hover { filter: brightness(1.08); }
-    .primary-btn.flat { padding: 0 22px; box-shadow: none; }
-
-    /* маленька картка бази знань під списком чатів */
-    .kb-summary { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 14px; }
-    .kb-summary-head { display: flex; align-items: center; gap: 8px; font-size: 13px; }
-    .kb-summary-head span { flex: 1; font-weight: 600; }
-    .link-btn { color: var(--accent-text); font-weight: 700; font-size: 13px; padding: 0; }
-    .link-btn:hover { text-decoration: underline; }
-    #kb-summary-stats { font-size: 12px; color: var(--muted); }
-
-    /* фільтр файлів за типом (вкладка «База знань») */
-    #type-filter { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
-    .filter-item {
-      height: 40px;
+    .dropdown button {
+      height: 44px;
       padding: 0 12px;
       border-radius: 10px;
-      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
       font-size: 14px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
+      text-align: left;
+      color: var(--text);
     }
-    .filter-item:hover { background: var(--field); }
-    .filter-item span { font-size: 12px; color: var(--muted); }
-    .filter-item[aria-current="true"] { background: var(--soft); font-weight: 700; }
-    .filter-item[aria-current="true"] span { color: var(--accent-text); }
-    .info-card { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid var(--border); border-radius: 16px; background: var(--bg); }
-    .info-card-head { display: flex; align-items: center; gap: 8px; color: var(--accent-text); }
-    .info-card-head b { font-size: 14px; color: var(--text); }
-    .info-card p { margin: 0; font-size: 13px; color: var(--muted); }
+    .dropdown button svg { color: var(--muted); }
+    .dropdown button:hover { background: var(--soft-2); }
+    .dropdown button.danger, .dropdown button.danger svg { color: var(--error); }
+    .dropdown .mobile-only { display: none; }
 
-    /* плашка з типом файлу: PDF / TXT / MD */
-    .file-badge {
-      flex-shrink: 0;
-      width: 40px;
-      height: 46px;
-      border-radius: 8px;
-      background: var(--soft);
-      color: var(--accent-text);
-      font-size: 11px;
-      font-weight: 800;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .file-badge.failed { background: var(--error-soft); color: var(--error-text); }
-
-    .profile { display: flex; align-items: center; gap: 10px; padding: 4px; }
-    .avatar {
-      width: 36px;
-      height: 36px;
-      border-radius: 50%;
-      background: var(--avatar-bg);
-      color: var(--avatar-text);
-      font-weight: 800;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .profile-name { flex: 1; font-weight: 600; font-size: 14px; }
-
-    /* ---------- область чату ---------- */
-    #main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-    header {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      min-height: 68px;
-      padding: 12px 24px;
-      border-bottom: 1px solid var(--border);
-      background: var(--bg);
-    }
-    header.empty { border-bottom-color: transparent; }
-    header.empty .heading { visibility: hidden; }  /* на екрані привітання шапка порожня */
-    .menu-btn, #mobile-new-chat { display: none; }
-    body.sidebar-collapsed .menu-btn { display: flex; }
-    #mobile-new-chat { background: var(--soft); color: var(--accent-text); }
-    .heading { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-    #chat-title { margin: 0; font-size: 17px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    #chat-subtitle { font-size: 13px; color: var(--muted); }
-    [data-theme="dark"] .moon, [data-theme="light"] .sun { display: none; }
-
+    /* ---------- розмова ---------- */
+    .view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
     #scroll { flex: 1; overflow-y: auto; }
     #thread {
       width: 100%;
@@ -400,7 +382,7 @@
       justify-content: space-between;
       padding: 6px 8px 6px 14px;
       border-bottom: 1px solid var(--border);
-      background: var(--field);
+      background: var(--soft-2);
       font-size: 12px;
       font-weight: 700;
       color: var(--muted);
@@ -433,7 +415,7 @@
     .actions { display: flex; gap: 2px; margin-left: -10px; }
     .user-row .actions { margin: 0 -10px 0 0; }
     .action { width: 40px; height: 40px; border-radius: 10px; color: var(--muted); display: flex; align-items: center; justify-content: center; }
-    .action:hover { color: var(--text); background: var(--field); }
+    .action:hover { color: var(--text); background: var(--soft-2); }
     .action.danger:hover { color: var(--error); }
 
     /* NUYRA думає… — три точки, що підстрибують */
@@ -458,8 +440,6 @@
     .dots i:nth-child(3) { background: var(--dot-3); animation-delay: 0.3s; }
     @keyframes bounce { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(-4px); } }
     @media (prefers-reduced-motion: reduce) { .dots i { animation: none; } }
-
-    .error-note { color: var(--error); font-size: 14px; text-align: center; }
 
     /* ---------- екран привітання (порожній чат) ---------- */
     .welcome { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 36px; padding: 8px 0; }
@@ -502,14 +482,24 @@
     .suggestion-text { display: flex; flex-direction: column; gap: 2px; }
     .suggestion-text b { font-size: 15px; }
     .suggestion-text span { font-size: 13px; color: var(--muted); }
+    /* «База знань цього чату порожня» — сюди теж можна перетягнути файл */
+    .kb-empty {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding: 16px 18px;
+      border: 2px dashed var(--dashed);
+      border-radius: 18px;
+      background: var(--panel);
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .kb-empty > span { flex: 1 1 260px; display: flex; flex-direction: column; }
+    .kb-empty b { font-size: 15px; }
+    .kb-empty > span span { font-size: 13px; color: var(--muted); }
 
-    /* ---------- екран «База знань» ---------- */
-    .view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-    .view[hidden] { display: none; }
-    .kb-header { min-height: 76px; padding: 14px 32px; flex-wrap: wrap; }
-    .kb-header h1 { margin: 0; font-family: var(--font-logo); font-size: 22px; font-weight: 700; }
-    .kb-header .heading { flex: 1 1 240px; }
-    .kb-header .search { width: 280px; max-width: 100%; border: 1px solid var(--border); background: var(--panel); }
+    /* ---------- вкладка «База знань» ---------- */
+    #kb-scroll { flex: 1; overflow-y: auto; }
     .kb-content {
       width: 100%;
       max-width: 980px;
@@ -520,6 +510,21 @@
       gap: 28px;
     }
     .kb-content h2 { margin: 0; font-size: 16px; font-weight: 700; }
+    .kb-banner { display: flex; align-items: flex-start; gap: 14px; padding: 16px 18px; border-radius: 16px; background: var(--soft); }
+    .kb-banner-icon {
+      flex-shrink: 0;
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--accent);
+      color: var(--on-accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .kb-banner > div { display: flex; flex-direction: column; gap: 2px; }
+    .kb-banner b { font-size: 15px; }
+    .kb-banner > div span { font-size: 14px; color: var(--muted); }
 
     /* зона перетягування файлів */
     #dropzone {
@@ -552,7 +557,7 @@
       height: 26px;
       padding: 0 10px;
       border-radius: 999px;
-      background: var(--field);
+      background: var(--soft-2);
       color: var(--muted);
       font-size: 12px;
       font-weight: 700;
@@ -560,24 +565,26 @@
       align-items: center;
     }
     .drop-active { display: none; }
-    /* файл тягнуть над зоною: суцільна рамка і підсвітка */
-    #dropzone.dragover {
+    /* файл тягнуть над сторінкою: суцільна фіолетова рамка і фон --soft */
+    body.dragging #dropzone {
       gap: 12px;
       padding: 36px 24px;
       border: 2px solid var(--accent);
       background: var(--soft);
       box-shadow: 0 0 0 6px rgba(124, 77, 255, 0.12);
     }
-    #dropzone.dragover .drop-icon { background: var(--accent); color: var(--on-accent); }
-    #dropzone.dragover .drop-idle { display: none; }
-    #dropzone.dragover .drop-active { display: flex; }
-    #dropzone.dragover .drop-text span { color: var(--accent-text); }
+    body.dragging #dropzone .drop-icon { background: var(--accent); color: var(--on-accent); }
+    body.dragging #dropzone .drop-idle { display: none; }
+    body.dragging #dropzone .drop-active { display: flex; }
+    body.dragging #dropzone .drop-text span { color: var(--accent-text); }
+    body.dragging .kb-empty { border: 2px solid var(--accent); background: var(--soft); }
+    body.dragging #form { border-color: var(--accent); box-shadow: 0 0 0 6px rgba(124, 77, 255, 0.12); }
 
     /* черга завантажень */
     .section-head { display: flex; align-items: center; gap: 12px; }
     .section-head h2 { flex: 1; }
     #uploads-count { font-size: 13px; color: var(--muted); }
-    .text-btn { height: 36px; padding: 0 12px; border-radius: 10px; color: var(--accent-text); font-weight: 700; font-size: 13px; }
+    .text-btn { height: 40px; padding: 0 12px; border-radius: 10px; color: var(--accent-text); font-weight: 700; font-size: 13px; }
     .text-btn:hover { background: var(--soft); }
     .card { border: 1px solid var(--border); border-radius: 18px; background: var(--panel); }
     .upload-row { display: flex; align-items: center; gap: 14px; padding: 16px 20px; }
@@ -604,10 +611,26 @@
       font-weight: 700;
       font-size: 13px;
     }
-    .outline-btn:hover { background: var(--field); }
+    .outline-btn:hover { background: var(--soft-2); }
     .outline-btn.accent { color: var(--accent-text); }
 
-    /* таблиця файлів */
+    /* плашка з типом файлу: PDF / TXT / MD */
+    .file-badge {
+      flex-shrink: 0;
+      width: 40px;
+      height: 46px;
+      border-radius: 8px;
+      background: var(--soft);
+      color: var(--accent-text);
+      font-size: 11px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .file-badge.failed { background: var(--error-soft); color: var(--error); }
+
+    /* таблиця «Твої файли» */
     .files-card { overflow-x: auto; }
     .files-table { min-width: 640px; }
     .files-row {
@@ -645,6 +668,7 @@
       border-radius: 22px;
       background: var(--panel);
       box-shadow: 0 10px 30px var(--shadow);
+      transition: border-color 0.15s, box-shadow 0.15s;
     }
     #form:focus-within { border-color: var(--accent); }
     #input {
@@ -689,7 +713,7 @@
     #status { min-height: 1.5em; padding-top: 10px; text-align: center; font-size: 12px; color: var(--muted); }
     #status.error { color: var(--error); }
 
-    /* ---------- вузький екран: панель ховається під ☰ ---------- */
+    /* ---------- телефон (< 700 px): панель ховається під ☰, вкладки — під шапкою ---------- */
     #backdrop { display: none; }
     @media (max-width: 700px) {
       #sidebar {
@@ -697,7 +721,7 @@
         top: 0;
         bottom: 0;
         left: 0;
-        z-index: 10;
+        z-index: 30;
         width: min(300px, 86vw);
         transform: translateX(-100%);  /* панель за лівим краєм екрана */
         transition: transform 0.2s;
@@ -708,25 +732,27 @@
         display: block;
         position: fixed;
         inset: 0;
-        z-index: 5;
+        z-index: 25;
         background: rgba(20, 10, 40, 0.45);  /* затемнення під панеллю */
       }
-      header { min-height: 64px; padding: 0 10px; gap: 6px; background: var(--panel); border-bottom-color: var(--border); }
-      header.empty { border-bottom-color: var(--border); }
-      .menu-btn, #mobile-new-chat { display: flex; }
+      #collapse-btn { display: none; }
+      header { flex-wrap: nowrap; min-height: 64px; padding: 0 10px; gap: 6px; background: var(--panel); }
+      .menu-btn, #mobile-new-chat { display: flex !important; }
       .menu-btn { color: var(--text); }
-      .kb-header { min-height: 64px; padding: 10px; gap: 6px 10px; }
-      .kb-header h1 { font-size: 18px; }
-      .kb-header .heading { align-items: flex-start; text-align: left; }
-      .kb-header .search { width: 100%; }
-      .kb-content { padding: 20px 16px 32px; gap: 24px; }
-      #dropzone { padding: 28px 16px; }
-      .upload-row { padding: 14px 16px; gap: 12px; }
-      #theme-btn { display: none; }
+      header .chat-tabs, #theme-btn { display: none; }
+      #more-btn { border: 0; background: transparent; }
+      .dropdown .mobile-only { display: flex; }
       .heading { align-items: center; text-align: center; }
       #chat-title { font-size: 15px; max-width: 100%; }
       #chat-subtitle { font-size: 12px; }
-      #thread { padding: 20px 16px; gap: 20px; }
+      .title-input { margin: 0; font-size: 15px; text-align: center; }
+      .tabs-mobile {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        margin: 10px 12px 0;
+      }
+      .tabs-mobile .tab { padding: 0 8px; gap: 6px; }
+      #thread { padding: 16px; gap: 20px; }
       .user-row { max-width: 82%; }
       .user-msg { padding: 11px 16px; }
       /* на телефоні аватар NUYRA стоїть у рядку з підписом, текст — на всю ширину */
@@ -737,12 +763,15 @@
       .action { width: 44px; height: 44px; }
       .actions { margin-left: -8px; }
       .user-row .actions { opacity: 1; }  /* на телефоні немає наведення — кнопки видно завжди */
-      .delete-x { opacity: 1; }
       .welcome h2 { font-size: 26px; }
       .suggestions { grid-template-columns: minmax(0, 1fr); }
+      .kb-content { padding: 20px 16px 32px; gap: 24px; }
+      #dropzone { padding: 28px 16px; }
+      .upload-row { padding: 14px 16px; gap: 12px; }
       .composer-wrap { padding: 10px 12px 18px; }
-      #form { padding: 10px 10px 10px 16px; box-shadow: 0 8px 24px var(--shadow); }
+      #form { gap: 8px; padding: 10px 10px 10px 16px; box-shadow: 0 8px 24px var(--shadow); }
       #input { min-height: 32px; font-size: 16px; }  /* 16px — щоб iPhone не збільшував сторінку */
+      .composer-tools { gap: 6px; }
       #attach { width: 44px; height: 44px; }
       .pill { height: 44px; }
       #status:empty { display: none; }
@@ -759,43 +788,15 @@
       <button id="collapse-btn" class="icon-btn" type="button" aria-label="Згорнути панель" title="Згорнути панель"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button>
     </div>
 
-    <div class="tabs" role="tablist" aria-label="Розділи">
-      <button id="tab-chats" class="tab" type="button" role="tab" aria-selected="true" aria-controls="panel-chats"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Чати</button>
-      <button id="tab-kb" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-kb"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></svg>База знань<span id="kb-count" class="count-badge"></span></button>
-    </div>
+    <button id="new-chat" class="primary-btn raised" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Новий чат</button>
 
-    <!-- вкладка «Чати» -->
-    <div id="panel-chats" class="tab-panel" role="tabpanel" aria-labelledby="tab-chats">
-      <button id="new-chat" class="primary-btn" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Новий чат</button>
+    <label class="search">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <span class="sr-only">Пошук у чатах</span>
+      <input id="chat-search" type="search" placeholder="Пошук у чатах" autocomplete="off">
+    </label>
 
-      <label class="search">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-        <span class="sr-only">Пошук у чатах</span>
-        <input id="chat-search" type="search" placeholder="Пошук у чатах" autocomplete="off">
-      </label>
-
-      <nav id="chat-list" aria-label="Чати"></nav>
-
-      <div class="kb-summary">
-        <div class="kb-summary-head"><span>База знань</span><button id="kb-open" class="link-btn" type="button">Відкрити</button></div>
-        <span id="kb-summary-stats"></span>
-      </div>
-    </div>
-
-    <!-- вкладка «База знань» -->
-    <div id="panel-kb" class="tab-panel" role="tabpanel" aria-labelledby="tab-kb" hidden>
-      <button id="kb-upload" class="primary-btn" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>Завантажити файл</button>
-
-      <nav id="type-filter" aria-label="Фільтр файлів">
-        <div class="group-label">Файли</div>
-      </nav>
-
-      <section class="info-card" aria-label="Як працює база знань">
-        <div class="info-card-head"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><b>Як це працює</b></div>
-        <p>NUYRA ділить файл на фрагменти, шукає в них відповіді на твої питання й показує, звідки взяла інформацію.</p>
-      </section>
-    </div>
-    <input id="kb-file" type="file" accept=".pdf,.txt,.md" multiple hidden>
+    <nav id="chat-list" aria-label="Чати"></nav>
 
     <div class="profile">
       <div class="avatar" id="avatar" aria-hidden="true"></div>
@@ -805,89 +806,100 @@
   <div id="backdrop"></div>
 
   <div id="main">
-   <!-- екран чату -->
-   <div id="chat-view" class="view">
     <header id="header">
-      <button class="icon-btn menu-btn" type="button" aria-label="Відкрити бічну панель"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+      <button class="icon-btn menu-btn" type="button" aria-label="Відкрити список чатів"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
       <div class="heading">
         <h1 id="chat-title"></h1>
         <span id="chat-subtitle"></span>
+      </div>
+      <div class="chat-tabs" role="tablist" aria-label="Розділи чату">
+        <button class="tab tab-chat" type="button" role="tab" aria-selected="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Розмова</button>
+        <button class="tab tab-kb" type="button" role="tab" aria-selected="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></svg>База знань<span class="count-badge kb-badge"></span></button>
       </div>
       <button id="theme-btn" class="icon-btn bordered" type="button" aria-label="Перемкнути тему" title="Перемкнути тему">
         <svg class="moon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg>
         <svg class="sun" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
       </button>
       <button id="mobile-new-chat" class="icon-btn" type="button" aria-label="Новий чат"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
+      <div class="menu-wrap">
+        <button id="more-btn" class="icon-btn bordered" type="button" aria-label="Більше дій" title="Більше дій" aria-haspopup="true" aria-expanded="false" aria-controls="more-menu"><svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
+        <div id="more-menu" class="dropdown" hidden>
+          <button id="rename-chat" type="button"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>Перейменувати чат</button>
+          <button id="menu-theme" class="mobile-only" type="button"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg>Змінити тему</button>
+          <button id="delete-chat" class="danger" type="button"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Видалити чат</button>
+        </div>
+      </div>
     </header>
 
-    <div id="scroll">
-      <main id="thread"></main>
+    <!-- на телефоні вкладки стоять окремим рядком під шапкою -->
+    <div class="chat-tabs tabs-mobile" role="tablist" aria-label="Розділи чату">
+      <button class="tab tab-chat" type="button" role="tab" aria-selected="true">Розмова</button>
+      <button class="tab tab-kb" type="button" role="tab" aria-selected="false">База знань<span class="count-badge kb-badge"></span></button>
     </div>
 
-    <div class="composer-wrap">
-      <form id="form">
-        <label for="input" class="sr-only">Повідомлення для NUYRA</label>
-        <textarea id="input" rows="1" placeholder="Запитай про лекцію, доповідь чи іспит…"></textarea>
-        <div class="composer-tools">
-          <button id="attach" class="icon-btn" type="button" aria-label="Додати файл у базу знань" title="Додати файл у базу знань"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/></svg></button>
-          <button id="kb-toggle" class="pill" type="button" aria-pressed="true" title="Шукати відповіді у твоїх файлах"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/></svg>База знань</button>
-          <span class="spacer"></span>
-          <button id="send" type="submit" aria-label="Надіслати"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
-        </div>
-      </form>
-      <div id="status" role="status"></div>
-    </div>
-   </div>
-
-   <!-- екран «База знань» -->
-   <div id="kb-view" class="view" hidden>
-    <header class="kb-header">
-      <button class="icon-btn menu-btn" type="button" aria-label="Відкрити бічну панель"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
-      <div class="heading">
-        <h1>База знань</h1>
-        <span id="kb-subtitle"></span>
+    <!-- вкладка «Розмова» -->
+    <div id="chat-view" class="view" role="tabpanel" aria-label="Розмова">
+      <div id="scroll">
+        <main id="thread"></main>
       </div>
-      <label class="search">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-        <span class="sr-only">Пошук файлів</span>
-        <input id="file-search" type="search" placeholder="Пошук файлів" autocomplete="off">
-      </label>
-    </header>
 
-    <div id="kb-scroll" style="flex: 1; overflow-y: auto">
-      <div class="kb-content">
-        <div id="dropzone">
-          <div class="drop-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></div>
-          <div class="drop-text drop-idle">
-            <b>Перетягни файли сюди</b>
-            <span>Лекції, конспекти, методички — NUYRA відповідатиме за ними</span>
+      <div class="composer-wrap">
+        <form id="form">
+          <label for="input" class="sr-only">Повідомлення для NUYRA</label>
+          <textarea id="input" rows="1" placeholder="Запитай про лекцію, доповідь чи іспит…"></textarea>
+          <div class="composer-tools">
+            <button id="attach" class="icon-btn" type="button" aria-label="Прикріпити файл до бази знань чату" title="Прикріпити файл до бази знань чату"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/></svg></button>
+            <button id="kb-toggle" class="pill" type="button" aria-pressed="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/></svg>Файли чату</button>
+            <span class="spacer"></span>
+            <button id="send" type="submit" aria-label="Надіслати"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
           </div>
-          <div class="drop-text drop-active">
-            <b>Відпусти, щоб додати файли</b>
-            <span>Файли додаються по черзі — можна далі працювати в чаті</span>
-          </div>
-          <button id="pick-files" class="primary-btn flat drop-idle" type="button">Вибрати на комп’ютері</button>
-          <div class="type-chips drop-idle" aria-label="Підтримувані формати"><span>PDF</span><span>TXT</span><span>MD</span></div>
-        </div>
-
-        <section id="uploads" aria-label="Завантаження" hidden>
-          <div class="section-head" style="margin-bottom: 12px">
-            <h2>Завантаження</h2>
-            <span id="uploads-count"></span>
-            <button id="uploads-action" class="text-btn" type="button"></button>
-          </div>
-          <div id="uploads-list" class="card"></div>
-        </section>
-
-        <section aria-label="Твої файли" style="display: flex; flex-direction: column; gap: 12px">
-          <h2>Твої файли</h2>
-          <div class="card files-card">
-            <div class="files-table" id="files-table"></div>
-          </div>
-        </section>
+        </form>
+        <div id="status" role="status"></div>
       </div>
     </div>
-   </div>
+
+    <!-- вкладка «База знань» відкритого чату -->
+    <div id="kb-view" class="view" role="tabpanel" aria-label="База знань чату" hidden>
+      <div id="kb-scroll">
+        <div class="kb-content">
+          <div class="kb-banner">
+            <span class="kb-banner-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></svg></span>
+            <div><b>Своя база знань у кожного чату</b><span id="kb-banner-text"></span></div>
+          </div>
+
+          <div id="dropzone">
+            <div class="drop-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></div>
+            <div class="drop-text drop-idle">
+              <b>Перетягни файли сюди</b>
+              <span>Лекції, конспекти, методички — NUYRA відповідатиме за ними</span>
+            </div>
+            <div class="drop-text drop-active">
+              <b>Відпусти, щоб додати файли</b>
+              <span>Файли додаються по черзі — можна далі працювати в чаті</span>
+            </div>
+            <button id="pick-files" class="primary-btn drop-idle" type="button">Вибрати на комп’ютері</button>
+            <div class="type-chips drop-idle" aria-label="Підтримувані формати"><span>PDF</span><span>TXT</span><span>MD</span></div>
+          </div>
+
+          <section id="uploads" aria-label="Завантаження" hidden>
+            <div class="section-head" style="margin-bottom: 12px">
+              <h2>Завантаження</h2>
+              <span id="uploads-count"></span>
+              <button id="uploads-action" class="text-btn" type="button"></button>
+            </div>
+            <div id="uploads-list" class="card"></div>
+          </section>
+
+          <section aria-label="Твої файли" style="display: flex; flex-direction: column; gap: 12px">
+            <h2>Твої файли</h2>
+            <div class="card files-card">
+              <div class="files-table" id="files-table"></div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+    <input id="kb-file" type="file" accept=".pdf,.txt,.md" multiple hidden>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
@@ -906,10 +918,10 @@
       check: SVG('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 17, 2),
       regenerate: SVG('<path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/>'),
       trash: SVG('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
-      close: SVG('<path d="M6 6l12 12M18 6L6 18"/>', 16, 2),
       cancel: SVG('<path d="M6 6l12 12M18 6L6 18"/>', 18),
       done: SVG('<path d="M5 12l5 5 9-10"/>', 15, 2.4),
       file: SVG('<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/>', 14, 2),
+      clip: SVG('<path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/>', 13, 2.2),
       list: SVG('<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>', 19),
       bulb: SVG('<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.9V16h5v-.2c0-.8.4-1.5 1-1.9A6 6 0 0 0 12 3z"/>', 19),
       notes: SVG('<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>', 19),
@@ -920,7 +932,7 @@
     const SUGGESTIONS = [
       { icon: "list", title: "Склади план доповіді", hint: "Структура, тези й джерела на твою тему", prompt: "Склади план доповіді на тему: " },
       { icon: "bulb", title: "Поясни тему простими словами", hint: "З прикладами, ніби вперше чуєш", prompt: "Поясни простими словами, з прикладами: " },
-      { icon: "notes", title: "Зроби конспект лекції", hint: "З файлу, який ти завантажиш у базу знань", prompt: "Зроби конспект за файлом з бази знань: " },
+      { icon: "notes", title: "Зроби конспект лекції", hint: "З файлу в базі знань чату", prompt: "Зроби конспект за файлом з бази знань: " },
       { icon: "exam", title: "Підготуй до іспиту", hint: "Питання для самоперевірки з відповідями", prompt: "Підготуй питання для самоперевірки з відповідями на тему: " },
     ];
 
@@ -928,7 +940,6 @@
     const chatListEl = $("chat-list");
     const chatTitleEl = $("chat-title");
     const chatSubtitleEl = $("chat-subtitle");
-    const headerEl = $("header");
     const scrollEl = $("scroll");
     const threadEl = $("thread");
     const statusEl = $("status");
@@ -937,12 +948,15 @@
     const sendBtn = $("send");
     const searchInput = $("chat-search");
     const kbToggle = $("kb-toggle");
+    const moreMenu = $("more-menu");
+    const moreBtn = $("more-btn");
 
-    let chats = [];             // список чатів для панелі: [{id, title, created_at}]
+    let chats = [];             // список чатів для панелі: [{id, title, created_at, files_count}]
     let currentChatId = null;   // який чат відкрито зараз
     let messages = [];          // повідомлення відкритого чату: [{id, role, content, sources}]
     let busy = false;           // чекаємо відповідь — нові запити не надсилаємо
     let useKnowledge = localStorage.getItem("useKnowledge") !== "false";
+    let currentView = "chat";   // вкладка: "chat" (Розмова) або "kb" (База знань)
 
     // ---------- дрібні помічники ----------
 
@@ -985,6 +999,7 @@
       if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few;
       return many;
     }
+    const filesWord = (n) => plural(n, ["файл", "файли", "файлів"]);
 
     // SQLite віддає час у UTC без позначки часового поясу — додаємо її
     function parseDate(value) {
@@ -1022,6 +1037,8 @@
         statusEl.className = "hint";
       }
     }
+
+    const currentChat = () => chats.find((c) => c.id === currentChatId);
 
     // ---------- Markdown ----------
 
@@ -1061,9 +1078,7 @@
 
     function renderThread() {
       threadEl.innerHTML = "";
-      const empty = messages.length === 0;
-      headerEl.classList.toggle("empty", empty && window.innerWidth > 700);
-      if (empty) {
+      if (messages.length === 0) {
         threadEl.appendChild(renderWelcome());
       } else {
         messages.forEach((m, i) => {
@@ -1074,7 +1089,8 @@
         if (busy && messages[messages.length - 1].role === "user") threadEl.appendChild(renderTyping());
       }
       renderHeader();
-      scrollEl.scrollTop = scrollEl.scrollHeight; // прокрутити донизу
+      // розмову — донизу, до останнього повідомлення; привітання — з самого верху
+      scrollEl.scrollTop = messages.length ? scrollEl.scrollHeight : 0;
     }
 
     function renderUserMessage(message) {
@@ -1089,16 +1105,17 @@
       return row;
     }
 
-    function botShell() {
-      const article = el("article", "bot");
+    function botShell(className = "bot") {
+      const article = el("article", className);
       const avatar = el("div", "bot-avatar");
       avatar.innerHTML = ICONS.spark(17, "var(--accent)");
-      article.append(avatar, el("span", "bot-name", "NUYRA"));
+      article.appendChild(avatar);
       return article;
     }
 
     function renderBotMessage(message, isLast) {
       const article = botShell();
+      article.appendChild(el("span", "bot-name", "NUYRA"));
       const body = el("div", "bot-body");
       body.appendChild(renderMarkdown(message.content));
 
@@ -1132,13 +1149,12 @@
     }
 
     function renderTyping() {
-      const article = el("div", "bot typing");
-      const avatar = el("div", "bot-avatar");
-      avatar.innerHTML = ICONS.spark(17, "var(--accent)");
+      const article = botShell("bot typing");
       const pill = el("div", "typing-pill");
       pill.innerHTML = '<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>';
-      pill.appendChild(document.createTextNode(useKnowledge ? "Думаю й шукаю в базі знань…" : "Думаю…"));
-      article.append(avatar, pill);
+      const searching = useKnowledge && documents.length > 0;
+      pill.appendChild(document.createTextNode(searching ? "Шукаю в базі знань…" : "Думаю…"));
+      article.appendChild(pill);
       return article;
     }
 
@@ -1150,7 +1166,7 @@
       hero.append(
         logo,
         el("h2", "", `Привіт, ${USER_NAME_VOCATIVE}! З чого почнемо?`),
-        el("p", "", "Допоможу з конспектами, доповідями й підготовкою до іспитів. Відповідаю за твоїми файлами з бази знань.")
+        el("p", "", "Допоможу з конспектами, доповідями й підготовкою до іспитів. Додай файли в базу знань цього чату — і я відповідатиму за ними.")
       );
       const grid = el("div", "suggestions");
       for (const s of SUGGESTIONS) {
@@ -1161,26 +1177,45 @@
         const text = el("span", "suggestion-text");
         text.append(el("b", "", s.title), el("span", "", s.hint));
         btn.append(icon, text);
-        btn.addEventListener("click", () => {
-          input.value = s.prompt;
-          autosize();
-          input.focus();
-          input.setSelectionRange(input.value.length, input.value.length);
-        });
+        btn.addEventListener("click", () => prefill(s.prompt));
         grid.appendChild(btn);
       }
       box.append(hero, grid);
+
+      // база знань чату порожня — пропонуємо додати файли (і сюди ж можна їх перетягнути)
+      if (documents.length === 0 && !kbError && !uploadsOf(currentChatId).length) {
+        const empty = el("div", "kb-empty");
+        const text = el("span");
+        text.append(el("b", "", "База знань цього чату порожня"), el("span", "", "Перетягни сюди лекцію чи конспект — PDF, TXT або MD"));
+        const add = el("button", "primary-btn small", "Додати файли");
+        add.type = "button";
+        add.addEventListener("click", pickFiles);
+        empty.append(text, add);
+        box.appendChild(empty);
+      }
       return box;
     }
 
+    // підставити текст у поле вводу й поставити курсор у кінець
+    function prefill(text) {
+      showView("chat");
+      input.value = text;
+      autosize();
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+    }
+
+    // шапка: назва чату, скільки файлів у його базі знань, лічильник на вкладці
     function renderHeader() {
-      const current = chats.find((c) => c.id === currentChatId);
-      chatTitleEl.textContent = current ? current.title : "";
-      const count = messages.length;
-      const mode = useKnowledge ? "Відповіді з бази знань" : "Без бази знань";
-      chatSubtitleEl.textContent = count
-        ? `${mode} · ${count} ${plural(count, ["повідомлення", "повідомлення", "повідомлень"])}`
-        : "NUYRA · база знань";
+      const chat = currentChat();
+      if (!renaming) chatTitleEl.textContent = chat ? chat.title : "";
+      const count = documents.length;
+      chatSubtitleEl.textContent = kbError
+        ? "База знань недоступна"
+        : count ? `${count} ${filesWord(count)} в базі знань цього чату` : "База знань чату поки порожня";
+      document.querySelectorAll(".kb-badge").forEach((b) => (b.textContent = count || ""));
+      $("kb-banner-text").textContent =
+        `Файли звідси бачить тільки чат «${chat ? chat.title : ""}». В іншому чаті — інші файли, вони не змішуються.`;
     }
 
     async function deleteMessage(message) {
@@ -1244,28 +1279,39 @@
           chatListEl.appendChild(el("div", "group-label", group));
           lastGroup = group;
         }
-        const item = el("div", "chat-item" + (chat.id === currentChatId ? " active" : ""));
-        const title = el("button", "chat-title", chat.title);
-        title.type = "button";
-        title.title = chat.title; // повна назва у підказці при наведенні
-        if (chat.id === currentChatId) title.setAttribute("aria-current", "page");
-        title.addEventListener("click", () => selectChat(chat.id));
-        const del = iconButton("close", "Видалити чат", () => deleteChat(chat), "delete-x");
-        item.append(title, del);
+        const item = el("button", "chat-item");
+        item.type = "button";
+        item.title = chat.title; // повна назва у підказці при наведенні
+        if (chat.id === currentChatId) item.setAttribute("aria-current", "page");
+        item.appendChild(el("span", "chat-item-title", chat.title));
+        // скріпка з кількістю файлів — лише якщо в базі знань чату щось є
+        if (chat.files_count > 0) {
+          const clip = el("span", "clip");
+          clip.title = `Файлів у базі знань чату: ${chat.files_count}`;
+          clip.innerHTML = ICONS.clip;
+          clip.append(String(chat.files_count));
+          item.appendChild(clip);
+        }
+        item.addEventListener("click", () => selectChat(chat.id));
         chatListEl.appendChild(item);
       }
       renderHeader();
     }
 
     async function selectChat(id) {
-      showView("chat");
+      finishRename(false);
       currentChatId = id;
+      documents = [];
+      kbError = "";
+      $("kb-scroll").scrollTop = 0; // база знань іншого чату — показуємо з початку
+      showView("chat");
       renderChats();
       messages = [];
       threadEl.innerHTML = "";
       setStatus("");
       hint();
       document.body.classList.remove("sidebar-open"); // на телефоні ховаємо панель
+      loadDocuments(); // не чекаємо: чат працює, навіть якщо Qdrant вимкнений
       const loaded = await api("GET", `/chats/${id}/messages`);
       if (id !== currentChatId) return; // поки вантажили, вже відкрили інший чат
       messages = loaded;
@@ -1274,35 +1320,79 @@
     }
 
     async function newChat() {
-      // поточний чат ще порожній — не створюємо ще один порожній
-      if (currentChatId !== null && messages.length === 0) {
+      // поточний чат ще зовсім порожній (ні повідомлень, ні файлів) — не створюємо ще один
+      const chat = currentChat();
+      if (chat && messages.length === 0 && !chat.files_count && !uploadsOf(chat.id).length) {
         showView("chat");
+        document.body.classList.remove("sidebar-open");
         input.focus();
         return;
       }
-      const chat = await api("POST", "/chats");
-      chats.unshift(chat); // новий чат — нагору списку
+      const created = await api("POST", "/chats");
+      created.files_count = 0;
+      chats.unshift(created); // новий чат — нагору списку
       searchInput.value = "";
-      await selectChat(chat.id);
+      await selectChat(created.id);
     }
 
-    async function deleteChat(chat) {
-      if (!confirm(`Видалити чат «${chat.title}»?`)) return;
+    async function deleteChat() {
+      const chat = currentChat();
+      if (!chat || !confirm(`Видалити чат «${chat.title}» разом з його базою знань?`)) return;
       try {
         await api("DELETE", `/chats/${chat.id}`);
       } catch (err) {
         setStatus(err.message, true);
         return;
       }
+      uploadsOf(chat.id).forEach(cancelUpload); // файли для видаленого чату вже не потрібні
       chats = chats.filter((c) => c.id !== chat.id);
-      if (chat.id !== currentChatId) {
-        renderChats(); // видалили інший чат — поточний лишається
-      } else if (chats.length > 0) {
-        await selectChat(chats[0].id); // видалили відкритий — відкриваємо найновіший
+      if (chats.length > 0) {
+        await selectChat(chats[0].id); // відкриваємо найновіший
       } else {
         currentChatId = null; // видалили останній — створюємо новий
         await newChat();
       }
+    }
+
+    // ---------- перейменування: назва в шапці стає полем вводу ----------
+
+    let renaming = null; // поле вводу, поки перейменовуємо
+
+    function startRename() {
+      const chat = currentChat();
+      if (!chat || renaming) return;
+      renaming = el("input", "title-input");
+      renaming.value = chat.title;
+      renaming.maxLength = 60;
+      renaming.setAttribute("aria-label", "Нова назва чату");
+      renaming.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") finishRename(true);
+        if (e.key === "Escape") finishRename(false);
+      });
+      renaming.addEventListener("blur", () => finishRename(true));
+      chatTitleEl.hidden = true;
+      chatTitleEl.after(renaming);
+      renaming.focus();
+      renaming.select();
+    }
+
+    async function finishRename(save) {
+      if (!renaming) return;
+      const field = renaming;
+      renaming = null;  // спершу скидаємо — blur після remove() не викличе нас удруге
+      const chat = currentChat();
+      const title = field.value.trim();
+      field.remove();
+      chatTitleEl.hidden = false;
+      if (save && chat && title && title !== chat.title) {
+        try {
+          const updated = await api("PATCH", `/chats/${chat.id}`, { title });
+          chat.title = updated.title;
+        } catch (err) {
+          setStatus(err.message, true);
+        }
+      }
+      renderChats();
     }
 
     // ---------- надсилання ----------
@@ -1361,31 +1451,30 @@
       }
     });
 
-    // перемикач «База знань»: вимкнений — NUYRA не шукає у файлах
+    // перемикач «Файли чату»: вимкнений — NUYRA не шукає у файлах цього чату
     function renderKbToggle() {
       kbToggle.setAttribute("aria-pressed", String(useKnowledge));
-      kbToggle.title = useKnowledge ? "Шукаю відповіді у твоїх файлах — натисни, щоб вимкнути" : "База знань вимкнена — натисни, щоб увімкнути";
+      kbToggle.title = useKnowledge
+        ? "Шукаю відповіді у файлах цього чату — натисни, щоб вимкнути"
+        : "Файли чату вимкнені — натисни, щоб увімкнути";
     }
     kbToggle.addEventListener("click", () => {
       useKnowledge = !useKnowledge;
       localStorage.setItem("useKnowledge", useKnowledge);
       renderKbToggle();
-      renderHeader();
     });
 
-    // ---------- 📚 база знань ----------
+    // ---------- 📚 база знань відкритого чату ----------
     const kbFileInput = $("kb-file");
-    const dropzone = $("dropzone");
-    const fileSearch = $("file-search");
-    const FILE_TYPES = ["PDF", "TXT", "MD"];
-    let documents = [];         // файли в базі: [{doc_id, file, chunks, size, uploaded_at}]
+    let documents = [];         // файли в базі чату: [{doc_id, file, chunks, size, uploaded_at}]
     let kbError = "";           // напр., Qdrant не запущений
-    let typeFilter = "all";     // фільтр у бічній панелі: all / PDF / TXT / MD
-    let uploads = [];           // черга: [{id, file, state, progress, error, chunks, xhr}]
+    let uploads = [];           // черга: [{id, chatId, file, state, progress, error, chunks, xhr}]
     let uploadSeq = 0;
     let uploadRunning = false;
+    const PENDING = ["queued", "sending", "processing"];
 
     const fileType = (name) => name.split(".").pop().toUpperCase().slice(0, 4);
+    const uploadsOf = (chatId) => uploads.filter((u) => u.chatId === chatId);
 
     // 1258291 → «1,2 МБ», 9216 → «9 КБ»
     function formatSize(bytes) {
@@ -1395,44 +1484,15 @@
       return `${(bytes / 1024 / 1024).toLocaleString("uk-UA", { maximumFractionDigits: 1 })} МБ`;
     }
 
-    function kbStats() {
-      const chunks = documents.reduce((sum, d) => sum + d.chunks, 0);
-      return `${documents.length} ${plural(documents.length, ["файл", "файли", "файлів"])} · ` +
-             `${chunks} ${plural(chunks, ["фрагмент", "фрагменти", "фрагментів"])}`;
-    }
-
     function fileBadge(name, failed = false) {
       return el("div", "file-badge" + (failed ? " failed" : ""), fileType(name));
     }
 
-    // усе, що залежить від списку файлів: лічильник на вкладці, картка, фільтр, таблиця
+    // усе, що залежить від файлів чату: шапка, скріпка в списку, таблиця, екран привітання
     function renderKnowledge() {
-      $("kb-count").textContent = documents.length || "";
-      $("kb-summary-stats").textContent = kbError || kbStats();
-      $("kb-subtitle").textContent = kbError || `${kbStats()} · NUYRA відповідає з опорою на них`;
-      renderTypeFilter();
+      renderChats();
       renderFilesTable();
-    }
-
-    function renderTypeFilter() {
-      const nav = $("type-filter");
-      nav.querySelectorAll(".filter-item").forEach((b) => b.remove());
-      const options = [["all", "Усі файли", documents.length]].concat(
-        FILE_TYPES.map((t) => [t, t, documents.filter((d) => fileType(d.file) === t).length])
-      );
-      for (const [value, label, count] of options) {
-        const btn = el("button", "filter-item", label);
-        btn.type = "button";
-        btn.appendChild(el("span", "", String(count)));
-        if (value === typeFilter) btn.setAttribute("aria-current", "true");
-        btn.addEventListener("click", () => {
-          typeFilter = value;
-          renderTypeFilter();
-          renderFilesTable();
-          showView("kb");
-        });
-        nav.appendChild(btn);
-      }
+      if (messages.length === 0 && !busy) renderThread();
     }
 
     function renderFilesTable() {
@@ -1442,18 +1502,12 @@
       head.append(el("span", "", "Назва"), el("span", "", "Фрагменти"), el("span", "", "Додано"), el("span"));
       table.appendChild(head);
 
-      const query = fileSearch.value.trim().toLowerCase();
-      const visible = documents.filter((d) =>
-        (typeFilter === "all" || fileType(d.file) === typeFilter) && d.file.toLowerCase().includes(query)
-      );
-      if (visible.length === 0) {
-        const text = kbError ? kbError
-          : documents.length === 0 ? "Тут поки порожньо — додай перший файл, і NUYRA відповідатиме за ним"
-          : "Нічого не знайдено";
+      if (documents.length === 0) {
+        const text = kbError || "Тут поки порожньо — додай перший файл, і NUYRA відповідатиме за ним";
         table.appendChild(el("div", "files-empty", text));
         return;
       }
-      for (const doc of visible) {
+      for (const doc of documents) {
         const row = el("div", "files-row");
         const cell = el("div", "file-cell");
         const info = el("div");
@@ -1465,7 +1519,7 @@
         const actions = el("div", "row-actions");
         const ask = el("button", "outline-btn accent", "Запитати про файл");
         ask.type = "button";
-        ask.addEventListener("click", () => askAboutFile(doc));
+        ask.addEventListener("click", () => prefill(`За файлом «${doc.file}»: `));
         actions.append(ask, iconButton("trash", `Видалити ${doc.file}`, () => deleteDocument(doc), "action danger"));
 
         row.append(
@@ -1479,52 +1533,55 @@
     }
 
     async function loadDocuments() {
+      const chatId = currentChatId;
+      if (chatId === null) return;
+      let docs, error = "";
       try {
-        documents = await api("GET", "/knowledge");
-        kbError = "";
+        docs = await api("GET", `/chats/${chatId}/knowledge`);
       } catch (err) {
-        documents = [];
-        kbError = err.message;
+        docs = [];
+        error = err.message;
       }
+      if (chatId !== currentChatId) return; // поки вантажили, відкрили інший чат
+      documents = docs;
+      kbError = error;
+      const chat = currentChat();
+      if (chat && !error) chat.files_count = docs.length; // скріпка в списку чатів
       renderKnowledge();
+    }
+
+    // кількість файлів для скріпок інших чатів (коли файл додався не у відкритий чат)
+    async function refreshFileCounts() {
+      try {
+        const fresh = await api("GET", "/chats");
+        for (const chat of chats) {
+          const match = fresh.find((c) => c.id === chat.id);
+          if (match) chat.files_count = match.files_count;
+        }
+        renderChats();
+      } catch {}
     }
 
     async function deleteDocument(doc) {
-      if (!confirm(`Видалити «${doc.file}» з бази знань?`)) return;
+      if (!confirm(`Видалити «${doc.file}» з бази знань цього чату?`)) return;
       try {
-        await api("DELETE", `/knowledge/${doc.doc_id}`);
+        await api("DELETE", `/chats/${currentChatId}/knowledge/${doc.doc_id}`);
       } catch (err) {
-        alertError(err.message);
+        kbError = err.message;
+        renderFilesTable();
+        kbError = "";
         return;
       }
-      documents = documents.filter((d) => d.doc_id !== doc.doc_id);
-      renderKnowledge();
-    }
-
-    function alertError(text) {
-      if (currentView === "kb") {
-        kbError = text;
-        renderKnowledge();
-        kbError = "";
-      } else {
-        setStatus(text, true);
-      }
-    }
-
-    // «Запитати про файл»: відкриваємо порожній чат і підставляємо початок питання
-    async function askAboutFile(doc) {
-      await newChat();
-      input.value = `За файлом «${doc.file}»: `;
-      autosize();
-      input.focus();
-      input.setSelectionRange(input.value.length, input.value.length);
+      loadDocuments();
     }
 
     // ---------- черга завантажень ----------
+    // кожен файл пам'ятає свій чат: можна перейти в інший чат, а файл усе одно потрапить куди треба
 
     function addUploads(files) {
+      if (currentChatId === null) return;
       for (const file of files) {
-        uploads.push({ id: ++uploadSeq, file, state: "queued", progress: 0 });
+        uploads.push({ id: ++uploadSeq, chatId: currentChatId, file, state: "queued", progress: 0 });
       }
       renderUploads();
       processUploads();
@@ -1538,9 +1595,10 @@
       while ((item = uploads.find((u) => u.state === "queued"))) {
         await uploadOne(item);
         renderUploads();
-        if (item.state === "done") loadDocuments();
-        if (currentView === "chat" && item.state !== "cancelled") {
-          if (item.state === "done") setStatus(`«${item.file.name}» додано в базу знань ✓`);
+        const here = item.chatId === currentChatId;
+        if (item.state === "done") here ? loadDocuments() : refreshFileCounts();
+        if (here && currentView === "chat" && item.state !== "cancelled") {
+          if (item.state === "done") setStatus(`«${item.file.name}» додано в базу знань чату ✓`);
           else setStatus(`«${item.file.name}»: ${item.error}`, true);
         }
       }
@@ -1554,7 +1612,9 @@
         item.xhr = xhr;
         item.state = "sending";
         renderUploads();
-        if (currentView === "chat") setStatus(`Додаю «${item.file.name}» у базу знань…`);
+        if (item.chatId === currentChatId && currentView === "chat") {
+          setStatus(`Додаю «${item.file.name}» у базу знань чату…`);
+        }
 
         xhr.upload.onprogress = (e) => {
           if (!e.lengthComputable) return;
@@ -1587,10 +1647,10 @@
           item.state = "cancelled";
           resolve();
         };
-        const form = new FormData();
-        form.append("file", item.file);
-        xhr.open("POST", "/knowledge");
-        xhr.send(form);
+        const body = new FormData();
+        body.append("file", item.file);
+        xhr.open("POST", `/chats/${item.chatId}/knowledge`);
+        xhr.send(body);
       });
     }
 
@@ -1604,19 +1664,19 @@
       renderUploads();
     }
 
+    // показуємо чергу лише відкритого чату
     function renderUploads() {
-      const section = $("uploads");
+      const visible = uploadsOf(currentChatId);
       const list = $("uploads-list");
-      section.hidden = uploads.length === 0;
+      $("uploads").hidden = visible.length === 0;
       list.innerHTML = "";
 
-      const done = uploads.filter((u) => u.state === "done").length;
-      const pending = uploads.some((u) => ["queued", "sending", "processing"].includes(u.state));
-      $("uploads-count").textContent = `${done} з ${uploads.length} готово`;
-      const action = $("uploads-action");
-      action.textContent = pending ? "Скасувати все" : "Очистити";
+      const done = visible.filter((u) => u.state === "done").length;
+      const pending = visible.some((u) => PENDING.includes(u.state));
+      $("uploads-count").textContent = `${done} з ${visible.length} готово`;
+      $("uploads-action").textContent = pending ? "Скасувати все" : "Очистити";
 
-      for (const item of uploads) {
+      for (const item of visible) {
         const row = el("div", "upload-row");
         const info = el("div", "upload-info");
         const name = el("div", "upload-name");
@@ -1680,93 +1740,122 @@
     }
 
     $("uploads-action").addEventListener("click", () => {
-      const pending = uploads.filter((u) => ["queued", "sending", "processing"].includes(u.state));
+      const visible = uploadsOf(currentChatId);
+      const pending = visible.filter((u) => PENDING.includes(u.state));
       if (pending.length) pending.forEach(cancelUpload);
       else {
-        uploads = [];
+        uploads = uploads.filter((u) => u.chatId !== currentChatId);
         renderUploads();
       }
     });
 
-    // вибір файлів: кнопки «Завантажити файл», «Вибрати на комп'ютері» і скріпка в полі вводу
-    const pickFiles = () => kbFileInput.click();
-    $("kb-upload").addEventListener("click", () => {
-      showView("kb");
-      pickFiles();
-    });
+    // вибір файлів: «Вибрати на комп'ютері», «Додати файли» і скріпка в полі вводу
+    function pickFiles() {
+      kbFileInput.click();
+    }
     $("pick-files").addEventListener("click", pickFiles);
     $("attach").addEventListener("click", pickFiles);
     kbFileInput.addEventListener("change", () => {
       addUploads([...kbFileInput.files]);
       kbFileInput.value = ""; // щоб той самий файл можна було вибрати ще раз
     });
-    fileSearch.addEventListener("input", renderFilesTable);
 
-    // перетягування файлів: на весь екран бази знань або на поле вводу в чаті
+    // перетягування файлів: будь-куди в область чату чи бази знань
     const hasFiles = (e) => [...e.dataTransfer.types].includes("Files");
     let dragDepth = 0; // dragenter/dragleave спрацьовують і на дочірніх елементах — рахуємо глибину
-    $("kb-view").addEventListener("dragenter", (e) => {
+    const mainEl = $("main");
+    mainEl.addEventListener("dragenter", (e) => {
       if (!hasFiles(e)) return;
       dragDepth++;
-      dropzone.classList.add("dragover");
+      document.body.classList.add("dragging");
     });
-    $("kb-view").addEventListener("dragleave", () => {
+    mainEl.addEventListener("dragleave", () => {
       dragDepth = Math.max(0, dragDepth - 1);
-      if (dragDepth === 0) dropzone.classList.remove("dragover");
+      if (dragDepth === 0) document.body.classList.remove("dragging");
     });
-    for (const target of [$("kb-view"), form]) {
-      target.addEventListener("dragover", (e) => {
-        if (hasFiles(e)) e.preventDefault(); // без цього браузер не дасть «відпустити» файл
-      });
-      target.addEventListener("drop", (e) => {
-        if (!e.dataTransfer.files.length) return;
-        e.preventDefault();
-        dragDepth = 0;
-        dropzone.classList.remove("dragover");
-        addUploads([...e.dataTransfer.files]);
-      });
-    }
+    mainEl.addEventListener("dragover", (e) => {
+      if (hasFiles(e)) e.preventDefault(); // без цього браузер не дасть «відпустити» файл
+    });
+    mainEl.addEventListener("drop", (e) => {
+      dragDepth = 0;
+      document.body.classList.remove("dragging");
+      if (!e.dataTransfer.files.length) return;
+      e.preventDefault();
+      addUploads([...e.dataTransfer.files]);
+    });
 
-    // ---------- екрани й вкладки ----------
-
-    let currentView = "chat";
+    // ---------- вкладки «Розмова | База знань» ----------
 
     function showView(view) {
       currentView = view;
       $("chat-view").hidden = view !== "chat";
       $("kb-view").hidden = view !== "kb";
-      $("tab-chats").setAttribute("aria-selected", String(view === "chat"));
-      $("tab-kb").setAttribute("aria-selected", String(view === "kb"));
-      $("panel-chats").hidden = view !== "chat";
-      $("panel-kb").hidden = view !== "kb";
-      document.body.classList.remove("sidebar-open");
-      if (view === "kb") loadDocuments();
+      document.querySelectorAll(".tab-chat").forEach((t) => t.setAttribute("aria-selected", String(view === "chat")));
+      document.querySelectorAll(".tab-kb").forEach((t) => t.setAttribute("aria-selected", String(view === "kb")));
+      if (view === "kb") {
+        renderUploads();
+        renderFilesTable();
+        loadDocuments();
+      }
     }
 
-    $("tab-chats").addEventListener("click", () => showView("chat"));
-    $("tab-kb").addEventListener("click", () => showView("kb"));
-    $("kb-open").addEventListener("click", () => showView("kb"));
+    document.querySelectorAll(".tab-chat").forEach((t) => t.addEventListener("click", () => showView("chat")));
+    document.querySelectorAll(".tab-kb").forEach((t) => t.addEventListener("click", () => showView("kb")));
+
+    // ---------- меню «Більше дій» ----------
+
+    function toggleMenu(open = moreMenu.hidden) {
+      moreMenu.hidden = !open;
+      moreBtn.setAttribute("aria-expanded", String(open));
+    }
+    moreBtn.addEventListener("click", () => toggleMenu());
+    document.addEventListener("click", (e) => {
+      if (!moreMenu.hidden && !e.target.closest(".menu-wrap")) toggleMenu(false); // клік поза меню
+    });
+    moreMenu.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        toggleMenu(false);
+        moreBtn.focus();
+      }
+    });
+    $("rename-chat").addEventListener("click", () => {
+      toggleMenu(false);
+      startRename();
+    });
+    $("delete-chat").addEventListener("click", () => {
+      toggleMenu(false);
+      deleteChat();
+    });
+    $("menu-theme").addEventListener("click", () => {
+      toggleMenu(false);
+      toggleTheme();
+    });
 
     // ---------- панель, тема ----------
 
     $("new-chat").addEventListener("click", newChat);
     $("mobile-new-chat").addEventListener("click", newChat);
     searchInput.addEventListener("input", renderChats);
-    document.querySelectorAll(".menu-btn").forEach((btn) => btn.addEventListener("click", () => {
+    document.querySelector(".menu-btn").addEventListener("click", () => {
       if (window.innerWidth <= 700) document.body.classList.toggle("sidebar-open");
       else document.body.classList.remove("sidebar-collapsed"); // повертаємо згорнуту панель
-    }));
+    });
     $("collapse-btn").addEventListener("click", () => {
-      if (window.innerWidth <= 700) document.body.classList.remove("sidebar-open");
-      else document.body.classList.add("sidebar-collapsed");
+      document.body.classList.add("sidebar-collapsed");
     });
     $("backdrop").addEventListener("click", () => {
       document.body.classList.remove("sidebar-open"); // клік поза панеллю — закрити
     });
-    $("theme-btn").addEventListener("click", () => {
+
+    function toggleTheme() {
       const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
       document.documentElement.dataset.theme = theme;
       localStorage.setItem("theme", theme);
+    }
+    $("theme-btn").addEventListener("click", toggleTheme);
+    // тему ще не обирали вручну — стежимо за системною
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
+      if (!localStorage.getItem("theme")) document.documentElement.dataset.theme = e.matches ? "dark" : "light";
     });
 
     $("avatar").textContent = USER_NAME.charAt(0);
@@ -1776,8 +1865,6 @@
     async function init() {
       renderKbToggle();
       hint();
-      renderKnowledge();
-      loadDocuments(); // не чекаємо: чат працює, навіть якщо Qdrant вимкнений
       chats = await api("GET", "/chats");
       if (chats.length > 0) await selectChat(chats[0].id);
       else await newChat();

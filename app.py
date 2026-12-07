@@ -21,9 +21,13 @@ SYSTEM_PROMPT = (
     "завжди користуйся інструментами, а не вгадуй. "
     "Якщо питання може стосуватися документів з бази знань — спершу шукай "
     "відповідь там (search_knowledge) і спирайся на знайдене, називаючи документ; "
-    "якщо там цього немає — так і скажи, а потім відповідай сама."
+    "якщо там цього немає — так і скажи, а потім відповідай сама. "
+    "Коли користуєшся пошуком в інтернеті (search_web), спирайся на знайдені сторінки "
+    "і вставляй посилання прямо в текст у форматі Markdown: [назва сайту](url). "
+    "Ніколи не використовуй дужки 【】 і позначки на кшталт 【link1】 — лише [назва](url)."
 )
 MAX_TOOL_STEPS = 5  # скільки разів поспіль модель може викликати інструменти
+MAX_WEB_SEARCHES = 2  # скільки пошуків в інтернеті на одну відповідь (економимо запити Tavily)
 TITLE_PROMPT = (
     "You name chats. You get the first user message inside <message> tags. "
     "Do NOT answer it. Reply only with a short chat title (2-5 words) "
@@ -41,11 +45,13 @@ app = FastAPI()
 
 class ChatRequest(BaseModel):
     message: str
-    use_knowledge: bool = True  # перемикач «База знань» у полі вводу
+    use_knowledge: bool = True  # перемикач «Файли чату» у полі вводу
+    use_web: bool = False       # перемикач «Пошук в інтернеті»
 
 
 class RegenerateRequest(BaseModel):
     use_knowledge: bool = True
+    use_web: bool = False
 
 
 class RenameRequest(BaseModel):
@@ -74,36 +80,66 @@ def generate_title(first_message):
     return title[:60] or db.NEW_CHAT_TITLE
 
 
-def collect_sources(tool_result, sources):
-    """Запам'ятовуємо файл і сторінку (PDF) або розділ (DOCX) кожного шматка,
-    знайденого в базі знань, щоб показати їх під відповіддю як «Джерело»."""
+def collect_sources(tool_name, tool_result, sources):
+    """Запам'ятовуємо, звідки взято відповідь, щоб показати під нею «Джерело»:
+    з бази знань — файл і сторінку (PDF) або розділ (DOCX);
+    з інтернету — назву сторінки й посилання."""
     try:
         found = json.loads(tool_result)
     except ValueError:
         return
     if not isinstance(found, list):
         return  # «нічого не знайдено» або помилка
-    for chunk in found:
-        source = {"file": chunk["file"], "page": chunk["page"], "section": chunk.get("section")}
-        if source not in sources:
-            sources.append(source)
+    for item in found:
+        if tool_name == "search_web":
+            source = {"type": "web", "title": item["title"], "url": item["url"]}
+            if any(s.get("url") == source["url"] for s in sources):
+                continue
+        else:
+            source = {"file": item["file"], "page": item["page"], "section": item.get("section")}
+            if source in sources:
+                continue
+        sources.append(source)
 
 
-def run_agent(history, chat_id, use_knowledge=True):
+MAX_WEB_SOURCES = 5  # скільки сайтів максимум показуємо під відповіддю
+
+
+def keep_cited_sources(answer, sources):
+    """Сайтів після пошуку буває багато. Лишаємо ті, на які модель справді послалась
+    у відповіді; якщо не послалась ні на який — перші MAX_WEB_SOURCES. Файли не чіпаємо."""
+    web = [s for s in sources if s.get("type") == "web"]
+    cited = [s for s in web if s["url"] in (answer or "")]
+    keep = (cited or web)[:MAX_WEB_SOURCES]
+    return [s for s in sources if s.get("type") != "web" or s in keep]
+
+
+def available_tools(use_knowledge, use_web):
+    """Інструменти, які модель може викликати: вимкнені перемикачами — прибираємо,
+    тоді модель про них просто не знає."""
+    hidden = set()
+    if not use_knowledge:
+        hidden.add("search_knowledge")
+    if not use_web:
+        hidden.add("search_web")
+    return [t for t in TOOLS if t["function"]["name"] not in hidden]
+
+
+def run_agent(history, chat_id, use_knowledge=True, use_web=False):
     """Цикл агента: модель або відповідає, або просить викликати інструмент.
     Ми викликаємо його, додаємо результат в історію і питаємо модель знову.
     chat_id — щоб search_knowledge шукав лише у файлах цього чату.
-    Повертає (відповідь, джерела з бази знань)."""
-    tools = TOOLS if use_knowledge else [
-        t for t in TOOLS if t["function"]["name"] != "search_knowledge"
-    ]
+    Повертає (відповідь, джерела з бази знань та інтернету)."""
+    tools = available_tools(use_knowledge, use_web)
     sources = []
+    web_searches = 0
     for _ in range(MAX_TOOL_STEPS):
         message = client.chat.completions.create(
             model=MODEL, messages=history, tools=tools
         ).choices[0].message
         if not message.tool_calls:
-            return message.content, sources  # інструменти не потрібні — це фінальна відповідь
+            # інструменти не потрібні — це фінальна відповідь
+            return message.content, keep_cited_sources(message.content, sources)
 
         # запам'ятовуємо, які інструменти модель попросила…
         history.append({
@@ -113,16 +149,29 @@ def run_agent(history, chat_id, use_knowledge=True):
         })
         # …і додаємо результат кожного з них
         for call in message.tool_calls:
-            result = run_tool(call.function.name, call.function.arguments, chat_id)
-            if call.function.name == "search_knowledge":
-                collect_sources(result, sources)
+            name = call.function.name
+            if name == "search_web" and web_searches >= MAX_WEB_SEARCHES:
+                # модель любить шукати ще і ще — кожен пошук коштує запит Tavily
+                result = "Ліміт пошуків в інтернеті для цієї відповіді вичерпано — відповідай за вже знайденим."
+            else:
+                result = run_tool(name, call.function.arguments, chat_id)
+                web_searches += name == "search_web"
+            if name in ("search_knowledge", "search_web"):
+                collect_sources(name, result, sources)
             history.append({
                 "role": "tool",
                 "tool_call_id": call.id,  # щоб модель знала, на який виклик це відповідь
                 "content": result,
             })
 
-    return "Вибач, я заплуталась в інструментах. Спробуй перефразувати питання.", sources
+    # кроки скінчились, а модель усе ще хоче інструменти — просимо відповісти
+    # за тим, що вже знайдено, без нових викликів (tool_choice="none")
+    answer = client.chat.completions.create(
+        model=MODEL, messages=history, tools=tools, tool_choice="none"
+    ).choices[0].message.content
+    if not answer:
+        answer = "Вибач, я заплуталась в інструментах. Спробуй перефразувати питання."
+    return answer, keep_cited_sources(answer, sources)
 
 
 def knowledge_note(chat_id, use_knowledge=True):
@@ -138,9 +187,20 @@ def knowledge_note(chat_id, use_knowledge=True):
     return "\n\nДокументи в базі знань цього чату: " + ", ".join(files)
 
 
-def build_history(messages, chat_id, use_knowledge=True):
+def web_note(use_web=False):
+    """Підказка для моделі: чи можна зараз шукати в інтернеті."""
+    if use_web:
+        return "\n\nПошук в інтернеті увімкнено — для свіжої інформації користуйся search_web."
+    return (
+        "\n\nПошук в інтернеті вимкнено. Якщо питання потребує свіжої інформації "
+        "(новини, події, ціни), чесно скажи, що можеш не знати останніх даних, і порадь "
+        "увімкнути перемикач «Пошук в інтернеті» під полем вводу."
+    )
+
+
+def build_history(messages, chat_id, use_knowledge=True, use_web=False):
     """System prompt + історія чату у форматі Groq (лише role і content, без id)."""
-    system = SYSTEM_PROMPT + knowledge_note(chat_id, use_knowledge)
+    system = SYSTEM_PROMPT + knowledge_note(chat_id, use_knowledge) + web_note(use_web)
     return [{"role": "system", "content": system}] + [
         {"role": m["role"], "content": m["content"]} for m in messages
     ]
@@ -207,11 +267,11 @@ def send_message(chat_id: int, req: ChatRequest):
 
     # модель нічого не пам'ятає, тому щоразу надсилаємо всю історію чату
     previous = db.get_messages(chat_id)
-    history = build_history(previous, chat_id, req.use_knowledge)
+    history = build_history(previous, chat_id, req.use_knowledge, req.use_web)
     history.append({"role": "user", "content": text})
 
     try:
-        answer, sources = run_agent(history, chat_id, req.use_knowledge)
+        answer, sources = run_agent(history, chat_id, req.use_knowledge, req.use_web)
     except APIError:
         raise HTTPException(status_code=502, detail="Groq не відповів, спробуй ще раз")
 
@@ -232,7 +292,7 @@ def send_message(chat_id: int, req: ChatRequest):
 
 @app.post("/chats/{chat_id}/regenerate")
 def regenerate(chat_id: int, req: RegenerateRequest | None = None):
-    use_knowledge = req.use_knowledge if req else True
+    req = req or RegenerateRequest()  # старий фронт міг не надсилати тіло запиту
     get_chat_or_404(chat_id)
     messages = db.get_messages(chat_id)
     if not messages or messages[-1]["role"] != "assistant":
@@ -240,7 +300,8 @@ def regenerate(chat_id: int, req: RegenerateRequest | None = None):
 
     old_answer = messages.pop()  # просимо модель відповісти так, ніби старої відповіді не було
     try:
-        answer, sources = run_agent(build_history(messages, chat_id, use_knowledge), chat_id, use_knowledge)
+        history = build_history(messages, chat_id, req.use_knowledge, req.use_web)
+        answer, sources = run_agent(history, chat_id, req.use_knowledge, req.use_web)
     except APIError:
         raise HTTPException(status_code=502, detail="Groq не відповів, спробуй ще раз")
 

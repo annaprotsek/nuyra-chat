@@ -1,6 +1,7 @@
 import ast
 import json
 import operator
+import os
 from datetime import datetime
 
 import httpx
@@ -106,6 +107,45 @@ def search_knowledge(query, chat_id):
     return results or "У базі знань цього чату нічого не знайдено"
 
 
+# ---------- 🌐 пошук в інтернеті (Tavily) ----------
+
+TAVILY_URL = "https://api.tavily.com/search"
+WEB_RESULTS = 5         # скільки сторінок повертаємо моделі
+WEB_SNIPPET = 700       # скільки символів тексту з кожної сторінки — щоб не роздути історію
+
+
+def search_web(query, topic="general"):
+    """Шукає в інтернеті через Tavily — пошуковик, зроблений для AI-агентів:
+    він одразу повертає не лише посилання, а й головний текст кожної сторінки.
+    topic="news" — лише свіжі новини за останній тиждень, з датою публікації."""
+    api_key = os.getenv("TAVILY_API_KEY")
+    if not api_key:
+        return "Пошук в інтернеті недоступний: у файлі .env немає TAVILY_API_KEY"
+    body = {"query": query, "max_results": WEB_RESULTS, "search_depth": "basic"}
+    if topic == "news":
+        body.update(topic="news", days=7)
+    response = httpx.post(
+        TAVILY_URL,
+        headers={"Authorization": f"Bearer {api_key}"},
+        json=body,
+        timeout=20,
+    )
+    if response.status_code in (401, 403):
+        return "Пошук в інтернеті недоступний: ключ TAVILY_API_KEY недійсний"
+    if response.status_code in (429, 432):  # 432 — Tavily так позначає вичерпаний план
+        return "Пошук в інтернеті тимчасово недоступний: вичерпано ліміт запитів Tavily"
+    response.raise_for_status()
+    results = []
+    for r in response.json().get("results", []):
+        if not r.get("url", "").startswith(("http://", "https://")):
+            continue  # лише звичайні посилання
+        page = {"title": r.get("title") or r["url"], "url": r["url"], "content": (r.get("content") or "")[:WEB_SNIPPET]}
+        if r.get("published_date"):
+            page["date"] = r["published_date"]  # у новин — коли опубліковано
+        results.append(page)
+    return results or "В інтернеті нічого не знайдено"
+
+
 # ---------- опис інструментів для моделі ----------
 
 # з цього опису модель дізнається, які інструменти є і коли їх викликати
@@ -170,6 +210,33 @@ TOOLS = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "search_web",
+            "description": (
+                "Пошук в інтернеті. Викликай для свіжої чи актуальної інформації: новини, події, "
+                "ціни, розклади, версії програм, факти після твоєї дати навчання, а також коли "
+                "користувач просить знайти щось в інтернеті. Повертає сторінки з назвою, "
+                "посиланням (url) і текстом."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "Пошуковий запит, коротко і по суті, напр. новини України сьогодні",
+                    },
+                    "topic": {
+                        "type": "string",
+                        "enum": ["general", "news"],
+                        "description": "news — для новин і подій останніх днів; general — для всього іншого",
+                    },
+                },
+                "required": ["query"],
+            },
+        },
+    },
 ]
 
 FUNCTIONS = {
@@ -177,6 +244,7 @@ FUNCTIONS = {
     "calculate": calculate,
     "get_weather": get_weather,
     "search_knowledge": search_knowledge,
+    "search_web": search_web,
 }
 
 

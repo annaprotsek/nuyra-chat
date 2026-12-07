@@ -410,6 +410,8 @@
       font-weight: 600;
     }
     .source-chip span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    a.source-chip { text-decoration: none; max-width: 260px; }
+    a.source-chip:hover { border-color: var(--accent); }
 
     /* кнопки під повідомленням */
     .actions { display: flex; gap: 2px; margin-left: -10px; }
@@ -774,6 +776,9 @@
       .composer-tools { gap: 6px; }
       #attach { width: 44px; height: 44px; }
       .pill { height: 44px; }
+      /* на телефоні «Пошук в інтернеті» — лише іконка глобуса, щоб ряд не переносився */
+      #web-toggle { width: 44px; padding: 0; justify-content: center; }
+      #web-toggle .pill-label { display: none; }
       #status:empty { display: none; }
       #status { padding-top: 6px; }
       .hint { display: none; }
@@ -850,6 +855,7 @@
           <div class="composer-tools">
             <button id="attach" class="icon-btn" type="button" aria-label="Прикріпити файл до бази знань чату" title="Прикріпити файл до бази знань чату"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/></svg></button>
             <button id="kb-toggle" class="pill" type="button" aria-pressed="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/></svg>Файли чату</button>
+            <button id="web-toggle" class="pill" type="button" aria-pressed="false" aria-label="Пошук в інтернеті"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg><span class="pill-label">Пошук в інтернеті</span></button>
             <span class="spacer"></span>
             <button id="send" type="submit" aria-label="Надіслати"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
           </div>
@@ -921,6 +927,7 @@
       cancel: SVG('<path d="M6 6l12 12M18 6L6 18"/>', 18),
       done: SVG('<path d="M5 12l5 5 9-10"/>', 15, 2.4),
       file: SVG('<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/>', 14, 2),
+      globe: SVG('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/>', 14, 2),
       clip: SVG('<path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/>', 13, 2.2),
       list: SVG('<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>', 19),
       bulb: SVG('<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.9V16h5v-.2c0-.8.4-1.5 1-1.9A6 6 0 0 0 12 3z"/>', 19),
@@ -948,6 +955,7 @@
     const sendBtn = $("send");
     const searchInput = $("chat-search");
     const kbToggle = $("kb-toggle");
+    const webToggle = $("web-toggle");
     const moreMenu = $("more-menu");
     const moreBtn = $("more-btn");
 
@@ -956,6 +964,7 @@
     let messages = [];          // повідомлення відкритого чату: [{id, role, content, sources}]
     let busy = false;           // чекаємо відповідь — нові запити не надсилаємо
     let useKnowledge = localStorage.getItem("useKnowledge") !== "false";
+    let useWeb = localStorage.getItem("useWeb") === "true"; // за замовчуванням вимкнено
     let currentView = "chat";   // вкладка: "chat" (Розмова) або "kb" (База знань)
 
     // ---------- дрібні помічники ----------
@@ -1050,10 +1059,24 @@
       }
     });
 
+    // модель (gpt-oss) за звичкою позначає джерела дужками 【…】:
+    // 【https://site.com/…】 робимо звичайним посиланням [site.com](https://site.com/…),
+    // а службові позначки на кшталт 【link1】 чи 【3†L5-L9】 просто прибираємо —
+    // усі сайти й так видно в чипах «Джерела» під відповіддю
+    function linkifyCitations(text) {
+      return text
+        .replace(/【\s*(https?:\/\/[^\s】]+)\s*】/g, (_, url) => {
+          let host = url;
+          try { host = new URL(url).hostname.replace(/^www\./, ""); } catch {}
+          return ` ([${host}](${url}))`;
+        })
+        .replace(/\s*【[^】]*】/g, "");
+    }
+
     // marked: Markdown → HTML; DOMPurify: вирізаємо з HTML усе небезпечне
     function renderMarkdown(text) {
       const box = el("div", "md");
-      box.innerHTML = DOMPurify.sanitize(marked.parse(text));
+      box.innerHTML = DOMPurify.sanitize(marked.parse(linkifyCitations(text)));
       // кожен блок коду загортаємо в картку з назвою мови і кнопкою «Копіювати»
       box.querySelectorAll("pre").forEach((pre) => {
         const code = pre.querySelector("code");
@@ -1123,6 +1146,10 @@
         const sources = el("div", "sources");
         sources.appendChild(el("span", "sources-label", message.sources.length === 1 ? "Джерело:" : "Джерела:"));
         for (const s of message.sources) {
+          if (s.type === "web") {
+            sources.appendChild(webChip(s));
+            continue;
+          }
           const chip = el("span", "source-chip");
           chip.innerHTML = ICONS.file;
           // PDF — номер сторінки, DOCX — назва розділу, TXT/MD — сторінка 1
@@ -1150,12 +1177,36 @@
       return article;
     }
 
+    // чип-посилання на сторінку з інтернету: назва сайту, клік — відкрити в новій вкладці
+    function webChip(source) {
+      let host = "";
+      try {
+        const url = new URL(source.url);
+        if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error(); // ніяких javascript:
+        host = url.hostname.replace(/^www\./, "");
+      } catch {
+        return el("span", "source-chip", source.title);
+      }
+      const chip = el("a", "source-chip");
+      chip.href = source.url;
+      chip.target = "_blank";
+      chip.rel = "noopener noreferrer";
+      chip.title = `${source.title} — ${source.url}`;
+      chip.innerHTML = ICONS.globe;
+      chip.appendChild(el("span", "", host));
+      return chip;
+    }
+
     function renderTyping() {
       const article = botShell("bot typing");
       const pill = el("div", "typing-pill");
       pill.innerHTML = '<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>';
-      const searching = useKnowledge && documents.length > 0;
-      pill.appendChild(document.createTextNode(searching ? "Шукаю в базі знань…" : "Думаю…"));
+      const inFiles = useKnowledge && documents.length > 0;
+      const text = inFiles && useWeb ? "Шукаю в базі знань та інтернеті…"
+        : inFiles ? "Шукаю в базі знань…"
+        : useWeb ? "Шукаю в інтернеті…"
+        : "Думаю…";
+      pill.appendChild(document.createTextNode(text));
       article.appendChild(pill);
       return article;
     }
@@ -1240,7 +1291,7 @@
       renderThread();
       setStatus("");
       try {
-        const newAnswer = await api("POST", `/chats/${chatId}/regenerate`, { use_knowledge: useKnowledge });
+        const newAnswer = await api("POST", `/chats/${chatId}/regenerate`, { use_knowledge: useKnowledge, use_web: useWeb });
         if (chatId === currentChatId) messages.push(newAnswer);
       } catch (err) {
         if (chatId === currentChatId) {
@@ -1413,7 +1464,7 @@
       renderThread();
 
       try {
-        const data = await api("POST", `/chats/${chatId}/messages`, { message: text, use_knowledge: useKnowledge });
+        const data = await api("POST", `/chats/${chatId}/messages`, { message: text, use_knowledge: useKnowledge, use_web: useWeb });
         const chat = chats.find((c) => c.id === chatId);
         if (chat) chat.title = data.title; // назва могла змінитись після першого повідомлення
         if (chatId === currentChatId) {
@@ -1464,6 +1515,19 @@
       useKnowledge = !useKnowledge;
       localStorage.setItem("useKnowledge", useKnowledge);
       renderKbToggle();
+    });
+
+    // перемикач «Пошук в інтернеті»: увімкнений — NUYRA може шукати свіжу інформацію через Tavily
+    function renderWebToggle() {
+      webToggle.setAttribute("aria-pressed", String(useWeb));
+      webToggle.title = useWeb
+        ? "Шукаю свіжу інформацію в інтернеті — натисни, щоб вимкнути"
+        : "Пошук в інтернеті вимкнений — натисни, щоб увімкнути";
+    }
+    webToggle.addEventListener("click", () => {
+      useWeb = !useWeb;
+      localStorage.setItem("useWeb", useWeb);
+      renderWebToggle();
     });
 
     // ---------- 📚 база знань відкритого чату ----------
@@ -1866,6 +1930,7 @@
     // при відкритті сторінки: завантажуємо чати й відкриваємо найновіший
     async function init() {
       renderKbToggle();
+      renderWebToggle();
       hint();
       chats = await api("GET", "/chats");
       if (chats.length > 0) await selectChat(chats[0].id);

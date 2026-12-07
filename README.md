@@ -9,6 +9,7 @@
 - 💾 пам'ятає всі розмови, навіть після перезапуску
 - 🛠 знає точну дату й час, рахує без помилок і підказує погоду в будь-якому місті
 - 📚 у кожного чату своя база знань: завантаж PDF, DOCX, TXT чи MD — і NUYRA відповідатиме за ними (RAG на Qdrant). Файли одного чату не видно в іншому
+- 🌐 шукає свіжу інформацію в інтернеті й показує посилання на джерела — увімкни «Пошук в інтернеті» під полем вводу
 - 📝 гарно форматує відповіді: списки, жирний текст, код
 - ⧉ ↻ × копіювання, перегенерація й видалення повідомлень
 - 🌙 має світлу й темну тему
@@ -29,12 +30,14 @@
    pip install -r requirements.txt
    ```
 
-3. Отримай безкоштовні ключі на [console.groq.com/keys](https://console.groq.com/keys)
-   і [aistudio.google.com/apikey](https://aistudio.google.com/apikey) (для ембедингів бази знань)
+3. Отримай безкоштовні ключі на [console.groq.com/keys](https://console.groq.com/keys),
+   [aistudio.google.com/apikey](https://aistudio.google.com/apikey) (для ембедингів бази знань)
+   і [app.tavily.com](https://app.tavily.com) (для пошуку в інтернеті, 1000 запитів на місяць)
    та створи файл `.env` з такими рядками:
    ```
    GROQ_API_KEY=твій_ключ
    GEMINI_API_KEY=твій_ключ
+   TAVILY_API_KEY=твій_ключ
    ```
 
 4. Запусти векторну базу Qdrant (потрібен [Docker Desktop](https://www.docker.com/products/docker-desktop/)):

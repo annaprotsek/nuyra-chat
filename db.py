@@ -111,7 +111,7 @@ def delete_chat(chat_id):
 
 def add_message(chat_id, role, content, sources=None):
     """Повертає збережене повідомлення разом з id — він потрібен фронту для кнопок.
-    sources — список {"file", "page", "section"}, звідки взято відповідь (лише для NUYRA)."""
+    sources — список {"file", "page", "section"} або {"type": "web", "title", "url"}, звідки взято відповідь (лише для NUYRA)."""
     sources = sources or []
     with connect() as conn:
         message_id = conn.execute(

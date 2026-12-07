@@ -1,7 +1,7 @@
 """База знань (RAG): документи живуть у векторній базі Qdrant (запуск: docker compose up -d).
 
 Як це працює:
-1. Користувач завантажує файл через UI (PDF, TXT або MD).
+1. Користувач завантажує файл через UI (PDF, DOCX, TXT або MD).
 2. Витягуємо з нього текст і ріжемо на шматки (chunks).
 3. Gemini перетворює кожен шматок на ембединг — список чисел, що описує зміст.
 4. Шматки разом з ембедингами кладемо в Qdrant. Локально файл не зберігаємо.
@@ -26,6 +26,8 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
+import docx
+from docx.table import Table
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
@@ -35,7 +37,7 @@ from qdrant_client import QdrantClient, models
 EMBED_MODEL = "gemini-embedding-001"
 QDRANT_URL = "http://localhost:6333"
 COLLECTION = "knowledge"
-ALLOWED_EXTENSIONS = {".pdf", ".txt", ".md"}
+ALLOWED_EXTENSIONS = {".pdf", ".docx", ".txt", ".md"}
 MAX_FILE_SIZE = 20 * 1024 * 1024  # 20 МБ
 CHUNK_SIZE = 800     # приблизна довжина шматка в символах
 CHUNK_OVERLAP = 2    # скільки останніх рядків повторюємо на початку наступного шматка
@@ -64,13 +66,64 @@ def qdrant():
 
 # ---------- 1. файл → текст → шматки ----------
 
-def extract_pages(filename, data):
-    """Повертає список (номер_сторінки, текст). У TXT/MD «сторінка» одна."""
+def extract_parts(filename, data):
+    """Ділить файл на частини: список {"page", "section", "text"}.
+    PDF — по сторінках; DOCX — по розділах (у Word немає сторінок, поки файл
+    не відкрито, тож джерелом буде назва розділу); у TXT/MD частина одна."""
     extension = Path(filename).suffix.lower()
     if extension == ".pdf":
         reader = PdfReader(io.BytesIO(data))
-        return [(number, page.extract_text() or "") for number, page in enumerate(reader.pages, start=1)]
-    return [(1, data.decode("utf-8", errors="replace"))]
+        return [
+            {"page": number, "section": None, "text": page.extract_text() or ""}
+            for number, page in enumerate(reader.pages, start=1)
+        ]
+    if extension == ".docx":
+        return extract_docx(data)
+    return [{"page": 1, "section": None, "text": data.decode("utf-8", errors="replace")}]
+
+
+HEADING_STYLES = ("Heading", "Title", "Заголовок", "Название")  # англ. та укр./рос. Word
+
+
+def is_heading(paragraph):
+    style = paragraph.style.name if paragraph.style is not None else ""
+    return style.startswith(HEADING_STYLES)
+
+
+def table_text(table):
+    """Таблицю записуємо рядками «клітинка | клітинка», щоб модель бачила, що з чим поруч.
+    Об'єднані клітинки python-docx повертає кілька разів — прибираємо повтори."""
+    lines = []
+    for row in table.rows:
+        cells = []
+        for cell in row.cells:
+            text = " ".join(cell.text.split())
+            if text and (not cells or cells[-1] != text):
+                cells.append(text)
+        if cells:
+            lines.append(" | ".join(cells))
+    return "\n".join(lines)
+
+
+def extract_docx(data):
+    """Абзаци й таблиці DOCX у тому порядку, як вони стоять у документі,
+    згруповані за заголовками: кожен заголовок починає новий розділ."""
+    document = docx.Document(io.BytesIO(data))
+    parts = [{"page": None, "section": None, "lines": []}]  # текст до першого заголовка
+    for block in document.iter_inner_content():  # абзаци і таблиці впереміш, по порядку
+        if isinstance(block, Table):
+            parts[-1]["lines"].append(table_text(block))
+            continue
+        text = block.text.strip()
+        if not text:
+            continue
+        if is_heading(block):
+            parts.append({"page": None, "section": text[:80], "lines": []})
+        parts[-1]["lines"].append(text)
+    return [
+        {"page": p["page"], "section": p["section"], "text": "\n".join(p["lines"])}
+        for p in parts if p["lines"]
+    ]
 
 
 def split_into_chunks(text):
@@ -181,19 +234,22 @@ def add_document(chat_id, filename, data):
     Файл з такою самою назвою в цьому чаті замінюється новою версією.
     Помилки у файлі (не той формат, порожній, завеликий) — ValueError з поясненням."""
     filename = Path(filename).name  # без шляху, лише назва
-    if Path(filename).suffix.lower() not in ALLOWED_EXTENSIONS:
-        raise ValueError("Підтримуються лише файли PDF, TXT і MD")
+    extension = Path(filename).suffix.lower()
+    if extension == ".doc":
+        raise ValueError("Старий формат .doc не підтримується — збережи файл у Word як .docx")
+    if extension not in ALLOWED_EXTENSIONS:
+        raise ValueError("Підтримуються лише файли PDF, DOCX, TXT і MD")
     if len(data) > MAX_FILE_SIZE:
         raise ValueError("Файл завеликий: максимум 20 МБ")
 
     try:
-        pages = extract_pages(filename, data)
+        parts = extract_parts(filename, data)
     except Exception:
         raise ValueError("Не вдалося прочитати файл — можливо, він пошкоджений")
     chunks = [
-        {"page": page, "text": part}
-        for page, text in pages
-        for part in split_into_chunks(text)
+        {"page": part["page"], "section": part["section"], "text": piece}
+        for part in parts
+        for piece in split_into_chunks(part["text"])
     ]
     if not chunks:
         raise ValueError("У файлі не знайшлося тексту (можливо, це скан без текстового шару)")
@@ -219,7 +275,8 @@ def add_document(chat_id, filename, data):
                 "chat_id": chat_id,
                 "doc_id": doc_id,
                 "file": filename,
-                "page": chunk["page"],
+                "page": chunk["page"],         # сторінка PDF (у DOCX — None)
+                "section": chunk["section"],   # розділ DOCX (у PDF — None)
                 "chunk": number,
                 "chunks": len(chunks),
                 "text": chunk["text"],
@@ -244,7 +301,8 @@ def search(chat_id, query, top_k=3):
         COLLECTION, query=query_vector, query_filter=match(chat_id=chat_id), limit=top_k,
     ).points
     return [
-        {"file": p.payload["file"], "page": p.payload["page"], "text": p.payload["text"]}
+        {"file": p.payload["file"], "page": p.payload["page"],
+         "section": p.payload.get("section"), "text": p.payload["text"]}
         for p in points
     ]
 

@@ -878,7 +878,7 @@
               <span>Файли додаються по черзі — можна далі працювати в чаті</span>
             </div>
             <button id="pick-files" class="primary-btn drop-idle" type="button">Вибрати на комп’ютері</button>
-            <div class="type-chips drop-idle" aria-label="Підтримувані формати"><span>PDF</span><span>TXT</span><span>MD</span></div>
+            <div class="type-chips drop-idle" aria-label="Підтримувані формати"><span>PDF</span><span>DOCX</span><span>TXT</span><span>MD</span></div>
           </div>
 
           <section id="uploads" aria-label="Завантаження" hidden>
@@ -899,7 +899,7 @@
         </div>
       </div>
     </div>
-    <input id="kb-file" type="file" accept=".pdf,.txt,.md" multiple hidden>
+    <input id="kb-file" type="file" accept=".pdf,.docx,.txt,.md" multiple hidden>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
@@ -1125,7 +1125,9 @@
         for (const s of message.sources) {
           const chip = el("span", "source-chip");
           chip.innerHTML = ICONS.file;
-          const label = `${s.file} · с. ${s.page}`;
+          // PDF — номер сторінки, DOCX — назва розділу, TXT/MD — сторінка 1
+          const where = s.page ? `с. ${s.page}` : s.section ? `«${s.section}»` : "";
+          const label = where ? `${s.file} · ${where}` : s.file;
           chip.appendChild(el("span", "", label));
           chip.title = label;
           sources.appendChild(chip);
@@ -1186,7 +1188,7 @@
       if (documents.length === 0 && !kbError && !uploadsOf(currentChatId).length) {
         const empty = el("div", "kb-empty");
         const text = el("span");
-        text.append(el("b", "", "База знань цього чату порожня"), el("span", "", "Перетягни сюди лекцію чи конспект — PDF, TXT або MD"));
+        text.append(el("b", "", "База знань цього чату порожня"), el("span", "", "Перетягни сюди лекцію чи конспект — PDF, DOCX, TXT або MD"));
         const add = el("button", "primary-btn small", "Додати файли");
         add.type = "button";
         add.addEventListener("click", pickFiles);

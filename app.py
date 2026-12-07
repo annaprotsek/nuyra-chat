@@ -75,8 +75,8 @@ def generate_title(first_message):
 
 
 def collect_sources(tool_result, sources):
-    """Запам'ятовуємо файл і сторінку кожного шматка, знайденого в базі знань,
-    щоб показати їх під відповіддю як «Джерело»."""
+    """Запам'ятовуємо файл і сторінку (PDF) або розділ (DOCX) кожного шматка,
+    знайденого в базі знань, щоб показати їх під відповіддю як «Джерело»."""
     try:
         found = json.loads(tool_result)
     except ValueError:
@@ -84,7 +84,7 @@ def collect_sources(tool_result, sources):
     if not isinstance(found, list):
         return  # «нічого не знайдено» або помилка
     for chunk in found:
-        source = {"file": chunk["file"], "page": chunk["page"]}
+        source = {"file": chunk["file"], "page": chunk["page"], "section": chunk.get("section")}
         if source not in sources:
             sources.append(source)
 

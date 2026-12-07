@@ -1,3 +1,4 @@
+import json
 import sqlite3
 from pathlib import Path
 
@@ -38,6 +39,7 @@ def init_db():
             """
         )
         migrate_old_messages(conn)
+        add_sources_column(conn)
         # індекс, щоб швидко знаходити повідомлення одного чату (як у завданні 24)
         conn.execute(
             "CREATE INDEX IF NOT EXISTS messages_chat_id_idx ON messages (chat_id)"
@@ -62,10 +64,19 @@ def migrate_old_messages(conn):
         conn.execute("UPDATE messages SET chat_id = ?", (chat_id,))
 
 
+def add_sources_column(conn):
+    """Джерела відповіді (файл і сторінка з бази знань) зберігаємо як JSON-текст."""
+    columns = [row["name"] for row in conn.execute("PRAGMA table_info(messages)")]
+    if "sources" not in columns:
+        conn.execute("ALTER TABLE messages ADD COLUMN sources TEXT")
+
+
 def list_chats():
-    """Усі чати, найновіші зверху."""
+    """Усі чати, найновіші зверху. created_at потрібен, щоб групувати їх за датою."""
     with connect() as conn:
-        rows = conn.execute("SELECT id, title FROM chats ORDER BY id DESC").fetchall()
+        rows = conn.execute(
+            "SELECT id, title, created_at FROM chats ORDER BY id DESC"
+        ).fetchall()
     return [dict(row) for row in rows]
 
 
@@ -74,14 +85,14 @@ def create_chat():
         chat_id = conn.execute(
             "INSERT INTO chats (title) VALUES (?)", (NEW_CHAT_TITLE,)
         ).lastrowid
-    return {"id": chat_id, "title": NEW_CHAT_TITLE}
+    return get_chat(chat_id)
 
 
 def get_chat(chat_id):
     """Чат за id, або None, якщо такого немає."""
     with connect() as conn:
         row = conn.execute(
-            "SELECT id, title FROM chats WHERE id = ?", (chat_id,)
+            "SELECT id, title, created_at FROM chats WHERE id = ?", (chat_id,)
         ).fetchone()
     return dict(row) if row else None
 
@@ -98,24 +109,26 @@ def delete_chat(chat_id):
     return cursor.rowcount > 0
 
 
-def add_message(chat_id, role, content):
-    """Повертає збережене повідомлення разом з id — він потрібен фронту для кнопок."""
+def add_message(chat_id, role, content, sources=None):
+    """Повертає збережене повідомлення разом з id — він потрібен фронту для кнопок.
+    sources — список {"file", "page"}, звідки взято відповідь (лише для NUYRA)."""
+    sources = sources or []
     with connect() as conn:
         message_id = conn.execute(
-            "INSERT INTO messages (chat_id, role, content) VALUES (?, ?, ?)",
-            (chat_id, role, content),
+            "INSERT INTO messages (chat_id, role, content, sources) VALUES (?, ?, ?, ?)",
+            (chat_id, role, content, json.dumps(sources, ensure_ascii=False) if sources else None),
         ).lastrowid
-    return {"id": message_id, "role": role, "content": content}
+    return {"id": message_id, "role": role, "content": content, "sources": sources}
 
 
 def get_messages(chat_id):
     """Історія одного чату від найстарішого повідомлення до найновішого."""
     with connect() as conn:
         rows = conn.execute(
-            "SELECT id, role, content FROM messages WHERE chat_id = ? ORDER BY id",
+            "SELECT id, role, content, sources FROM messages WHERE chat_id = ? ORDER BY id",
             (chat_id,),
         ).fetchall()
-    return [dict(row) for row in rows]
+    return [{**dict(row), "sources": json.loads(row["sources"] or "[]")} for row in rows]
 
 
 def delete_message(message_id):

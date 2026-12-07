@@ -8,6 +8,7 @@
 - ✨ сама придумує назву для кожного чату
 - 💾 пам'ятає всі розмови, навіть після перезапуску
 - 🛠 знає точну дату й час, рахує без помилок і підказує погоду в будь-якому місті
+- 📚 має власну базу знань: завантаж PDF, TXT чи MD прямо в чаті — і NUYRA відповідатиме за ними (RAG на Qdrant)
 - 📝 гарно форматує відповіді: списки, жирний текст, код
 - ⧉ ↻ × копіювання, перегенерація й видалення повідомлень
 - 🌙 має світлу й темну тему
@@ -28,17 +29,31 @@
    pip install -r requirements.txt
    ```
 
-3. Отримай безкоштовний ключ на [console.groq.com/keys](https://console.groq.com/keys)
-   і створи файл `.env` з таким рядком:
+3. Отримай безкоштовні ключі на [console.groq.com/keys](https://console.groq.com/keys)
+   і [aistudio.google.com/apikey](https://aistudio.google.com/apikey) (для ембедингів бази знань)
+   та створи файл `.env` з такими рядками:
    ```
    GROQ_API_KEY=твій_ключ
+   GEMINI_API_KEY=твій_ключ
    ```
 
-4. Запусти чат:
+4. Запусти векторну базу Qdrant (потрібен [Docker Desktop](https://www.docker.com/products/docker-desktop/)):
+   ```bash
+   docker compose up -d
+   ```
+   Панель Qdrant: **http://localhost:6333/dashboard**
+
+5. Запусти чат:
    ```bash
    uvicorn app:app --reload
    ```
    і відкрий у браузері **http://127.0.0.1:8000** 🎉
+
+6. Додай документи в базу знань: внизу бічної панелі натисни **+ Файл**
+   або перетягни туди PDF, TXT чи MD. Можна й з терміналу:
+   ```bash
+   python knowledge.py Cheatsheet_base_R.pdf
+   ```
 
 ## Як відкрити з телефону
 

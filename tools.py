@@ -5,6 +5,8 @@ from datetime import datetime
 
 import httpx
 
+import knowledge
+
 
 # ---------- 🕐 дата й час ----------
 
@@ -94,6 +96,15 @@ def get_weather(city):
     }
 
 
+# ---------- 📚 база знань (документи в Qdrant) ----------
+
+def search_knowledge(query):
+    """Шукає в завантажених документах шматки, найближчі за змістом до питання
+    (логіка — у knowledge.py)."""
+    results = knowledge.search(query)
+    return results or "У базі знань нічого не знайдено"
+
+
 # ---------- опис інструментів для моделі ----------
 
 # з цього опису модель дізнається, які інструменти є і коли їх викликати
@@ -137,12 +148,34 @@ TOOLS = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "search_knowledge",
+            "description": (
+                "Пошук у базі знань — документах, які користувач завантажив "
+                "(їхній список є в system prompt). Викликай, коли питання може "
+                "стосуватися цих документів. Повертає шматки тексту з назвою файлу і сторінкою."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "Що шукати — мовою документа, напр. how to read a csv file",
+                    },
+                },
+                "required": ["query"],
+            },
+        },
+    },
 ]
 
 FUNCTIONS = {
     "get_current_datetime": get_current_datetime,
     "calculate": calculate,
     "get_weather": get_weather,
+    "search_knowledge": search_knowledge,
 }
 
 

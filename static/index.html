@@ -413,6 +413,44 @@
     a.source-chip { text-decoration: none; max-width: 260px; }
     a.source-chip:hover { border-color: var(--accent); }
 
+    /* ✋ картка дії в Google: NUYRA питає «Так / Ні» перед будь-якою зміною */
+    .action-card {
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: var(--panel);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-width: 560px;
+      box-shadow: 0 4px 14px var(--shadow);
+    }
+    .action-card.pending { border-color: var(--accent); }
+    .action-head { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--accent-text); }
+    .action-fields { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13px; margin: 0; }
+    .action-fields dt { color: var(--muted); }
+    .action-fields dd { margin: 0; overflow-wrap: anywhere; }
+    .action-text {
+      max-height: 180px;
+      overflow: auto;
+      white-space: pre-wrap;
+      font-size: 13px;
+      background: var(--soft-2);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin: 0;
+    }
+    .action-rows { border-collapse: collapse; font-size: 12px; }
+    .action-rows td { border: 1px solid var(--border); padding: 4px 8px; }
+    .action-buttons { display: flex; gap: 8px; }
+    .action-buttons button { height: 38px; padding: 0 16px; border-radius: 999px; font-weight: 700; font-size: 13px; }
+    .action-yes { background: var(--accent); color: var(--on-accent); }
+    .action-no { border: 1px solid var(--border); color: var(--muted); }
+    .action-buttons button:disabled { opacity: .5; cursor: default; }
+    .action-state { font-size: 13px; font-weight: 700; color: var(--muted); }
+    .action-state.done { color: var(--accent-text); }
+    .action-state.failed { color: var(--error); }
+
     /* кнопки під повідомленням */
     .actions { display: flex; gap: 2px; margin-left: -10px; }
     .user-row .actions { margin: 0 -10px 0 0; }
@@ -700,6 +738,8 @@
       gap: 6px;
     }
     .pill[aria-pressed="true"] { border-color: transparent; background: var(--soft); color: var(--accent-text); font-weight: 700; }
+    /* Google не підключено (немає входу) — перемикач приглушений, клік пояснює, що робити */
+    .pill.unavailable { opacity: .55; border-style: dashed; }
     .spacer { flex: 1; }
     #send {
       width: 44px;
@@ -777,8 +817,8 @@
       #attach { width: 44px; height: 44px; }
       .pill { height: 44px; }
       /* на телефоні «Пошук в інтернеті» — лише іконка глобуса, щоб ряд не переносився */
-      #web-toggle { width: 44px; padding: 0; justify-content: center; }
-      #web-toggle .pill-label { display: none; }
+      #web-toggle, #google-toggle { width: 44px; padding: 0; justify-content: center; }
+      #web-toggle .pill-label, #google-toggle .pill-label { display: none; }
       #status:empty { display: none; }
       #status { padding-top: 6px; }
       .hint { display: none; }
@@ -856,6 +896,7 @@
             <button id="attach" class="icon-btn" type="button" aria-label="Прикріпити файл до бази знань чату" title="Прикріпити файл до бази знань чату"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/></svg></button>
             <button id="kb-toggle" class="pill" type="button" aria-pressed="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/></svg>Файли чату</button>
             <button id="web-toggle" class="pill" type="button" aria-pressed="false" aria-label="Пошук в інтернеті"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg><span class="pill-label">Пошук в інтернеті</span></button>
+            <button id="google-toggle" class="pill" type="button" aria-pressed="false" aria-label="Google Docs, Sheets і Slides"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h8"/></svg><span class="pill-label">Google</span></button>
             <span class="spacer"></span>
             <button id="send" type="submit" aria-label="Надіслати"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
           </div>
@@ -928,6 +969,9 @@
       done: SVG('<path d="M5 12l5 5 9-10"/>', 15, 2.4),
       file: SVG('<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/>', 14, 2),
       globe: SVG('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/>', 14, 2),
+      doc: SVG('<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>', 14, 2),
+      sheet: SVG('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/>', 14, 2),
+      slides: SVG('<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4M8 21h8"/>', 14, 2),
       clip: SVG('<path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/>', 13, 2.2),
       list: SVG('<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>', 19),
       bulb: SVG('<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.9V16h5v-.2c0-.8.4-1.5 1-1.9A6 6 0 0 0 12 3z"/>', 19),
@@ -956,6 +1000,7 @@
     const searchInput = $("chat-search");
     const kbToggle = $("kb-toggle");
     const webToggle = $("web-toggle");
+    const googleToggle = $("google-toggle");
     const moreMenu = $("more-menu");
     const moreBtn = $("more-btn");
 
@@ -965,6 +1010,8 @@
     let busy = false;           // чекаємо відповідь — нові запити не надсилаємо
     let useKnowledge = localStorage.getItem("useKnowledge") !== "false";
     let useWeb = localStorage.getItem("useWeb") === "true"; // за замовчуванням вимкнено
+    let useGoogle = localStorage.getItem("useGoogle") === "true"; // теж вимкнено
+    let googleStatus = { connected: false, reason: "Перевіряю підключення…" }; // з /google/status
     let currentView = "chat";   // вкладка: "chat" (Розмова) або "kb" (База знань)
 
     // ---------- дрібні помічники ----------
@@ -1141,12 +1188,13 @@
       article.appendChild(el("span", "bot-name", "NUYRA"));
       const body = el("div", "bot-body");
       body.appendChild(renderMarkdown(message.content));
+      if (message.action) body.appendChild(renderActionCard(message));
 
       if (message.sources && message.sources.length) {
         const sources = el("div", "sources");
         sources.appendChild(el("span", "sources-label", message.sources.length === 1 ? "Джерело:" : "Джерела:"));
         for (const s of message.sources) {
-          if (s.type === "web") {
+          if (s.type === "web" || s.type === "google") {
             sources.appendChild(webChip(s));
             continue;
           }
@@ -1177,6 +1225,82 @@
       return article;
     }
 
+    // картка дії в Google: що саме зміниться (це складає сервер з точних параметрів) і «Так / Ні»
+    const ACTION_STATE = {
+      done: "✓ Виконано",
+      failed: "Не вдалося",
+      declined: "Скасовано",
+      running: "Виконується…",
+    };
+    function renderActionCard(message) {
+      const { preview, status } = message.action;
+      const card = el("div", `action-card ${status}`);
+      const kind = message.action.tool.split("_")[0];       // docs / sheets / slides
+      const head = el("div", "action-head");
+      head.innerHTML = ICONS[{ docs: "doc", sheets: "sheet", slides: "slides" }[kind]] || ICONS.doc;
+      head.appendChild(el("span", "", preview.title));
+      card.appendChild(head);
+
+      const fields = el("dl", "action-fields");
+      for (const [label, value] of preview.fields) {
+        fields.appendChild(el("dt", "", label));
+        fields.appendChild(el("dd", "", value));
+      }
+      card.appendChild(fields);
+      if (preview.text) card.appendChild(el("pre", "action-text", preview.text));
+      if (preview.rows && preview.rows.length) {
+        const table = el("table", "action-rows");
+        for (const row of preview.rows) {
+          const tr = el("tr");
+          for (const cell of row) tr.appendChild(el("td", "", cell));
+          table.appendChild(tr);
+        }
+        card.appendChild(table);
+      }
+
+      if (status === "pending") {
+        const buttons = el("div", "action-buttons");
+        const yes = el("button", "action-yes", "Так, виконати");
+        const no = el("button", "action-no", "Ні");
+        yes.type = no.type = "button";
+        yes.addEventListener("click", () => answerAction(message, true));
+        no.addEventListener("click", () => answerAction(message, false));
+        buttons.append(yes, no);
+        card.appendChild(buttons);
+      } else {
+        card.appendChild(el("div", `action-state ${status}`, ACTION_STATE[status] || status));
+      }
+      return card;
+    }
+
+    async function answerAction(message, approve) {
+      if (busy) return;
+      const chatId = currentChatId;
+      message.action.status = "running"; // одразу ховаємо кнопки — другий клік неможливий
+      setBusy(true);
+      renderThread();
+      threadEl.appendChild(renderTyping());
+      scrollEl.scrollTop = scrollEl.scrollHeight;
+      setStatus("");
+      try {
+        const data = await api("POST", `/chats/${chatId}/actions/${message.id}`,
+          { approve, use_knowledge: useKnowledge, use_web: useWeb });
+        if (chatId === currentChatId) {
+          Object.assign(message, data.action_message);
+          messages.push(data.message);
+        }
+      } catch (err) {
+        if (chatId === currentChatId) {
+          setStatus(err.message, true);
+          messages = await api("GET", `/chats/${chatId}/messages`).catch(() => messages); // справжній стан з сервера
+        }
+      } finally {
+        setBusy(false);
+        if (chatId === currentChatId) renderThread();
+        hint();
+      }
+    }
+
     // чип-посилання на сторінку з інтернету: назва сайту, клік — відкрити в новій вкладці
     function webChip(source) {
       let host = "";
@@ -1192,8 +1316,14 @@
       chip.target = "_blank";
       chip.rel = "noopener noreferrer";
       chip.title = `${source.title} — ${source.url}`;
-      chip.innerHTML = ICONS.globe;
-      chip.appendChild(el("span", "", host));
+      if (source.type === "google") {
+        // файл Google: іконка документа / таблиці / презентації і назва файлу
+        chip.innerHTML = ICONS[source.kind] || ICONS.doc;
+        chip.appendChild(el("span", "", source.title));
+      } else {
+        chip.innerHTML = ICONS.globe;
+        chip.appendChild(el("span", "", host));
+      }
       return chip;
     }
 
@@ -1202,9 +1332,13 @@
       const pill = el("div", "typing-pill");
       pill.innerHTML = '<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>';
       const inFiles = useKnowledge && documents.length > 0;
-      const text = inFiles && useWeb ? "Шукаю в базі знань та інтернеті…"
-        : inFiles ? "Шукаю в базі знань…"
-        : useWeb ? "Шукаю в інтернеті…"
+      const places = [];
+      if (inFiles) places.push("базі знань");
+      if (useWeb) places.push("інтернеті");
+      if (useGoogle && googleStatus.connected) places.push("Google");
+      // «Шукаю в базі знань, інтернеті та Google…»
+      const text = places.length
+        ? `Шукаю в ${places.length > 1 ? places.slice(0, -1).join(", ") + " та " + places.at(-1) : places[0]}…`
         : "Думаю…";
       pill.appendChild(document.createTextNode(text));
       article.appendChild(pill);
@@ -1291,7 +1425,7 @@
       renderThread();
       setStatus("");
       try {
-        const newAnswer = await api("POST", `/chats/${chatId}/regenerate`, { use_knowledge: useKnowledge, use_web: useWeb });
+        const newAnswer = await api("POST", `/chats/${chatId}/regenerate`, { use_knowledge: useKnowledge, use_web: useWeb, use_google: useGoogle });
         if (chatId === currentChatId) messages.push(newAnswer);
       } catch (err) {
         if (chatId === currentChatId) {
@@ -1456,6 +1590,8 @@
       if (!text || busy) return;
       const chatId = currentChatId; // запам'ятовуємо: поки чекаємо, можна перемкнути чат
 
+      // нове повідомлення замість «Так / Ні» — сервер скасує ту дію, показуємо це одразу
+      for (const m of messages) if (m.action && m.action.status === "pending") m.action.status = "declined";
       messages.push({ id: null, role: "user", content: text, sources: [] }); // id ще немає — без кнопок
       input.value = "";
       autosize();
@@ -1464,7 +1600,7 @@
       renderThread();
 
       try {
-        const data = await api("POST", `/chats/${chatId}/messages`, { message: text, use_knowledge: useKnowledge, use_web: useWeb });
+        const data = await api("POST", `/chats/${chatId}/messages`, { message: text, use_knowledge: useKnowledge, use_web: useWeb, use_google: useGoogle });
         const chat = chats.find((c) => c.id === chatId);
         if (chat) chat.title = data.title; // назва могла змінитись після першого повідомлення
         if (chatId === currentChatId) {
@@ -1529,6 +1665,35 @@
       localStorage.setItem("useWeb", useWeb);
       renderWebToggle();
     });
+
+    // перемикач «Google»: NUYRA може шукати й читати твої Docs, Sheets і Slides (через MCP-сервер)
+    function renderGoogleToggle() {
+      const on = useGoogle && googleStatus.connected;
+      googleToggle.setAttribute("aria-pressed", String(on));
+      googleToggle.classList.toggle("unavailable", !googleStatus.connected);
+      googleToggle.title = !googleStatus.connected
+        ? `Google не підключено: ${googleStatus.reason}`
+        : on ? "Google підключено: NUYRA читає твої Docs, Sheets і Slides — натисни, щоб вимкнути"
+        : "Google підключено, але вимкнено — натисни, щоб увімкнути";
+    }
+    googleToggle.addEventListener("click", () => {
+      if (!googleStatus.connected) {
+        setStatus(`Google не підключено: ${googleStatus.reason}`, true);
+        return;
+      }
+      useGoogle = !useGoogle;
+      localStorage.setItem("useGoogle", useGoogle);
+      renderGoogleToggle();
+      setStatus(useGoogle ? "Google підключено — можна питати про свої документи, таблиці й презентації" : "Google вимкнено");
+    });
+    async function loadGoogleStatus() {
+      try {
+        googleStatus = await api("GET", "/google/status");
+      } catch {
+        googleStatus = { connected: false, reason: "сервер не відповів" };
+      }
+      renderGoogleToggle();
+    }
 
     // ---------- 📚 база знань відкритого чату ----------
     const kbFileInput = $("kb-file");
@@ -1931,6 +2096,8 @@
     async function init() {
       renderKbToggle();
       renderWebToggle();
+      renderGoogleToggle();
+      loadGoogleStatus(); // не чекаємо — чати завантажуються паралельно
       hint();
       chats = await api("GET", "/chats");
       if (chats.length > 0) await selectChat(chats[0].id);

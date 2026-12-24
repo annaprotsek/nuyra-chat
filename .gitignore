@@ -2,3 +2,5 @@
 .env
 chat.db
 __pycache__/
+google_credentials.json
+google_token.json

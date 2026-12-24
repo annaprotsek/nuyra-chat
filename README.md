@@ -2,7 +2,7 @@
 
 🇺🇦 [Українська версія](README.uk.md)
 
-NUYRA is a browser-based AI chat assistant built with **Python, FastAPI and SQLite**, powered by an LLM through the **Groq API**. It keeps several conversations at once, remembers them after a restart, and calls real tools instead of guessing (date & time, a safe calculator, live weather). Each chat has its own **knowledge base** (RAG over your PDF / DOCX / TXT / MD files), and NUYRA can **search the web** and cite its sources.
+NUYRA is a browser-based AI chat assistant built with **Python, FastAPI and SQLite**, powered by an LLM through the **Groq API**. It keeps several conversations at once, remembers them after a restart, and calls real tools instead of guessing (date & time, a safe calculator, live weather). Each chat has its own **knowledge base** (RAG over your PDF / DOCX / TXT / MD files), NUYRA can **search the web** and cite its sources, and it works with your **Google Docs, Sheets and Slides through MCP** (Model Context Protocol) — reading anything, creating or changing files only after you click «Так» (Yes).
 
 It answers in the language the user writes in — **English or Ukrainian**.
 
@@ -19,8 +19,10 @@ It answers in the language the user writes in — **English or Ukrainian**.
   - weather for any city via Open-Meteo (no API key needed)
   - search in the chat's knowledge base
   - web search via Tavily
+  - Google Drive / Docs / Sheets / Slides via a custom **MCP server**
 - **Per-chat knowledge base (RAG)** — upload PDF, DOCX, TXT or MD files to a chat and NUYRA answers from them, showing the source file and page (PDF) or section (DOCX). Files of one chat are never visible in another
 - **Web search with sources** — turn on "Пошук в інтернеті" and NUYRA finds fresh information (news, releases, facts) and shows links to the pages it used
+- **Google Workspace via MCP** — turn on "Google" and NUYRA finds files in your Drive and reads documents, spreadsheets and presentations; it can also create documents, spreadsheets and decks and append to them. Every change is shown as a card with the exact content and runs only after you confirm it
 - **Upload queue** — drag & drop several files, see progress, retry failed ones
 - **Message actions** — copy, regenerate, delete
 - **Markdown rendering** — lists, bold text, code blocks
@@ -36,6 +38,7 @@ It answers in the language the user writes in — **English or Ukrainian**.
 | Embeddings | Google Gemini `gemini-embedding-001` |
 | Documents | pypdf (PDF), python-docx (DOCX) |
 | External API | Open-Meteo (weather), Tavily (web search), httpx |
+| MCP | official `mcp` Python SDK (server + client, stdio), Google APIs (Drive, Docs, Sheets, Slides) with OAuth |
 | Frontend | Single-page HTML + vanilla JavaScript |
 
 ## How it works
@@ -47,13 +50,16 @@ Browser (static/index.html)
 FastAPI (app.py) ──► Groq LLM ──► tool call? ──► tools.py
    │                    ▲                          ├─ datetime / calculator / weather
    │                    │                          ├─ search_knowledge ──► knowledge.py ──► Qdrant (filter: chat_id)
-   │                    │                          └─ search_web ──► Tavily
+   │                    │                          ├─ search_web ──► Tavily
+   │                    │                          └─ Google tools ──► mcp_client.py ══ MCP (stdio) ══► mcp_google/server.py ──► Google APIs
    │                    └──────── tool result ─────┘
    ▼
 SQLite (db.py) — chats and messages (+ answer sources)
 ```
 
 **Knowledge base (RAG).** An uploaded file is split into ~800-character chunks, each chunk is turned into an embedding by Gemini and stored in Qdrant together with its `chat_id`, file name and page/section. When the model calls `search_knowledge`, the server (not the model) adds the current `chat_id` to the filter, so a chat can only ever see its own files. Deleting a chat deletes its chunks too.
+
+**MCP (Google).** `mcp_google/server.py` is a standalone MCP server built with the official SDK: it exposes 10 tools (`drive_search`, `docs_read`, `sheets_read`, `slides_read`, `docs_create`, `docs_append_text`, `sheets_create`, `sheets_append_rows`, `slides_create`, `slides_add_slide`) and marks each one with the standard `readOnlyHint` annotation. NUYRA (`mcp_client.py`) starts it as a subprocess, keeps one session open, asks for the tool list and converts it to Groq tools. Read-only tools run right away. A tool that changes data is **never** run by the agent: it stops, saves the proposed action, and the UI shows a card built by the server from the exact arguments, with «Так» / «Ні» buttons. Google itself limits writes: the OAuth scopes are `drive.readonly` (read everything) + `drive.file` (change only files NUYRA created).
 
 The agent loop allows up to 5 consecutive tool calls per answer (at most 2 web searches); if the model still wants more, it is asked to answer from what it has already found.
 
@@ -72,6 +78,8 @@ The agent loop allows up to 5 consecutive tool calls per answer (at most 2 web s
 | GET | `/chats/{chat_id}/knowledge` | files in the chat's knowledge base |
 | POST | `/chats/{chat_id}/knowledge` | upload a file (PDF, DOCX, TXT, MD; up to 20 MB) |
 | DELETE | `/chats/{chat_id}/knowledge/{doc_id}` | delete a file from the chat's knowledge base |
+| POST | `/chats/{chat_id}/actions/{message_id}` | answer a proposed Google action: `{"approve": true/false}` |
+| GET | `/google/status` | is Google connected |
 
 ## Run locally
 
@@ -109,6 +117,20 @@ uvicorn app:app --reload
 
 Open **http://127.0.0.1:8000**.
 
+### Connect Google (optional)
+
+1. In [Google Cloud Console](https://console.cloud.google.com) create a project and enable **Google Drive, Docs, Sheets and Slides APIs**.
+2. Configure the OAuth consent screen (External, status *Testing*) and add your Gmail address as a **test user**.
+3. Create an OAuth client of type **Desktop app**, download the JSON and save it as `google_credentials.json` in the project root.
+4. Sign in once (opens a browser; on "Google hasn't verified this app" choose *Advanced → Go to NUYRA*):
+   ```bash
+   python -m mcp_google.auth
+   ```
+   The token is saved to `google_token.json`. Both files are secrets and are git-ignored.
+5. Turn on **Google** under the message box.
+
+Inspect the MCP server on its own: `npx @modelcontextprotocol/inspector python -m mcp_google.server`.
+
 To add documents, open a chat, switch to the **База знань** (Knowledge base) tab and drop files there, or use the paperclip in the message box. From the terminal: `python knowledge.py <chat_id> lecture.pdf`.
 
 ### Open from your phone (same Wi-Fi)
@@ -125,6 +147,8 @@ Find your computer's IPv4 address (`ipconfig` on Windows) and open `http://<that
 
 - ~~Answer questions from uploaded documents (PDF / notes)~~ ✅ per-chat knowledge base (PDF, DOCX, TXT, MD)
 - ~~Web search tool~~ ✅ Tavily web search with source links
+- ~~Google Docs / Sheets / Slides~~ ✅ via a custom MCP server with confirmation of every change
+- More MCP servers: Gmail, Google Calendar, GitHub, Canva
 - OCR for scanned PDFs
 - Authentication and deployment
 

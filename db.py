@@ -41,6 +41,7 @@ def init_db():
         migrate_old_messages(conn)
         add_sources_column(conn)
         add_action_column(conn)
+        add_steps_column(conn)
         # індекс, щоб швидко знаходити повідомлення одного чату (як у завданні 24)
         conn.execute(
             "CREATE INDEX IF NOT EXISTS messages_chat_id_idx ON messages (chat_id)"
@@ -78,6 +79,14 @@ def add_action_column(conn):
     columns = [row["name"] for row in conn.execute("PRAGMA table_info(messages)")]
     if "action" not in columns:
         conn.execute("ALTER TABLE messages ADD COLUMN action TEXT")
+
+
+def add_steps_column(conn):
+    """Кроки, які NUYRA зробила перед відповіддю (для блоку «Зроблено за N кроків»).
+    JSON: [{"text": "Прочитала таблицю", "detail": "«Графік лабораторних»"}, ...]."""
+    columns = [row["name"] for row in conn.execute("PRAGMA table_info(messages)")]
+    if "steps" not in columns:
+        conn.execute("ALTER TABLE messages ADD COLUMN steps TEXT")
 
 
 def list_chats():
@@ -124,28 +133,32 @@ def to_json(value):
 
 def row_to_message(row):
     return {**dict(row), "sources": json.loads(row["sources"] or "[]"),
-            "action": json.loads(row["action"]) if row["action"] else None}
+            "action": json.loads(row["action"]) if row["action"] else None,
+            "steps": json.loads(row["steps"] or "[]")}
 
 
-def add_message(chat_id, role, content, sources=None, action=None):
+def add_message(chat_id, role, content, sources=None, action=None, steps=None):
     """Повертає збережене повідомлення разом з id — він потрібен фронту для кнопок.
     sources — список {"file", "page", "section"}, {"type": "web", ...} або {"type": "google", ...},
     звідки взято відповідь (лише для NUYRA).
-    action — дія в Google, що чекає на підтвердження (див. add_action_column)."""
+    action — дія в Google, що чекає на підтвердження (див. add_action_column).
+    steps — що NUYRA зробила перед відповіддю (див. add_steps_column)."""
     sources = sources or []
+    steps = steps or []
     with connect() as conn:
         message_id = conn.execute(
-            "INSERT INTO messages (chat_id, role, content, sources, action) VALUES (?, ?, ?, ?, ?)",
-            (chat_id, role, content, to_json(sources), to_json(action)),
+            "INSERT INTO messages (chat_id, role, content, sources, action, steps) VALUES (?, ?, ?, ?, ?, ?)",
+            (chat_id, role, content, to_json(sources), to_json(action), to_json(steps)),
         ).lastrowid
-    return {"id": message_id, "role": role, "content": content, "sources": sources, "action": action}
+    return {"id": message_id, "role": role, "content": content, "sources": sources,
+            "action": action, "steps": steps}
 
 
 def get_messages(chat_id):
     """Історія одного чату від найстарішого повідомлення до найновішого."""
     with connect() as conn:
         rows = conn.execute(
-            "SELECT id, role, content, sources, action FROM messages WHERE chat_id = ? ORDER BY id",
+            "SELECT id, role, content, sources, action, steps FROM messages WHERE chat_id = ? ORDER BY id",
             (chat_id,),
         ).fetchall()
     return [row_to_message(row) for row in rows]
@@ -154,20 +167,22 @@ def get_messages(chat_id):
 def get_message(message_id):
     with connect() as conn:
         row = conn.execute(
-            "SELECT id, chat_id, role, content, sources, action FROM messages WHERE id = ?",
+            "SELECT id, chat_id, role, content, sources, action, steps FROM messages WHERE id = ?",
             (message_id,),
         ).fetchone()
     return row_to_message(row) if row else None
 
 
-def claim_action(message_id):
+def claim_action(message_id, retry=False):
     """Атомарно переводить дію з pending у running. Повертає True лише першому,
-    хто встиг — так подвійний клік «Так» не створить два документи."""
+    хто встиг — так подвійний клік «Так» не створить два документи.
+    retry — «Спробувати ще»: дію, що завершилась помилкою, теж можна запустити знову."""
+    allowed = ("pending", "failed") if retry else ("pending",)
     with connect() as conn:
         cursor = conn.execute(
             "UPDATE messages SET action = json_set(action, '$.status', 'running') "
-            "WHERE id = ? AND json_extract(action, '$.status') = 'pending'",
-            (message_id,),
+            f"WHERE id = ? AND json_extract(action, '$.status') IN ({','.join('?' * len(allowed))})",
+            (message_id, *allowed),
         )
     return cursor.rowcount == 1
 

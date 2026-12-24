@@ -1,4 +1,6 @@
 import json
+import re
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -153,7 +155,57 @@ def collect_google_source(tool_result, sources):
     kind = next((k for part, k in GOOGLE_KINDS.items() if part in url), None)
     if not kind or any(s.get("url") == url for s in sources):
         return
-    sources.append({"type": "google", "kind": kind, "title": found.get("title") or url, "url": url})
+    source = {"type": "google", "kind": kind, "title": found.get("title") or url, "url": url}
+    if kind == "event" and found.get("start"):
+        source["date"] = str(found["start"])[:10]  # «· 28 груд» у чипі
+    sources.append(source)
+
+
+# що NUYRA зробила — для блоку «Зроблено за N кроків» під відповіддю
+STEP_TEXTS = {
+    "search_knowledge": "Пошукала в базі знань",
+    "search_web": "Пошукала в інтернеті",
+    "drive_search": "Пошукала в Google Drive",
+    "docs_read": "Прочитала документ",
+    "sheets_read": "Прочитала таблицю",
+    "slides_read": "Прочитала презентацію",
+    "gmail_search": "Пошукала листи в Gmail",
+    "gmail_read": "Прочитала лист",
+    "calendar_list_events": "Подивилась календар",
+    "get_me": "Перевірила акаунт GitHub",
+    "search_repositories": "Пошукала репозиторії на GitHub",
+    "get_file_contents": "Прочитала файл на GitHub",
+    "list_commits": "Подивилась коміти",
+    "list_issues": "Подивилась issues",
+    "issue_read": "Прочитала issue",
+    "list_pull_requests": "Подивилась pull requests",
+    "pull_request_read": "Прочитала pull request",
+}
+FOUND_LISTS = (("files", "файл", "файли", "файлів"), ("messages", "лист", "листи", "листів"),
+               ("events", "подія", "події", "подій"), ("results", "результат", "результати", "результатів"))
+
+
+def describe_step(name, result):
+    # крок для користувача: «Прочитала таблицю · «Графік лабораторних»» або «Подивилась календар · 2 події»
+    step = {"text": STEP_TEXTS.get(name) or mcp_servers.describe(name)[0] or name}
+    try:
+        found = json.loads(result)
+    except (TypeError, ValueError):
+        return step
+    if isinstance(found, dict):
+        if found.get("error"):
+            step["detail"] = "не вдалося"
+        elif found.get("title"):
+            step["detail"] = f"«{found['title']}»"
+        else:
+            for key, one, few, many in FOUND_LISTS:
+                if isinstance(found.get(key), list):
+                    count = len(found[key])
+                    step["detail"] = plural(count, one, few, many) if count else "нічого не знайшла"
+                    break
+    elif isinstance(found, list):
+        step["detail"] = plural(len(found), "результат", "результати", "результатів") if found else "нічого не знайшла"
+    return step
 
 
 def keep_cited_sources(answer, sources):
@@ -174,62 +226,111 @@ def mcp_tools(services):
 
 # ---------- ✋ дії в MCP-сервісах, які чекають на «Так / Ні» ----------
 
-ACTION_TITLES = {
-    "docs_create": "Створити Google-документ",
-    "docs_append_text": "Дописати текст у Google-документ",
-    "sheets_create": "Створити Google-таблицю",
-    "sheets_append_rows": "Додати рядки в Google-таблицю",
-    "slides_create": "Створити Google-презентацію",
-    "slides_add_slide": "Додати слайд у Google-презентацію",
-    "gmail_create_draft": "Створити чернетку листа в Gmail (не надсилати)",
-    "calendar_create_event": "Створити подію в Google Calendar",
+# що бачить користувач у картці: «Сервіс · дія», підписи кнопок і що написати після виконання
+ACTION_KINDS = {
+    # tool: (service, підзаголовок, кнопка «Так», після виконання, посилання)
+    "docs_create": ("google", "Google Docs · створити документ", "Так, створити", "Документ створено", "Відкрити в Google Docs"),
+    "docs_append_text": ("google", "Google Docs · дописати текст", "Так, дописати", "Текст дописано", "Відкрити в Google Docs"),
+    "sheets_create": ("google", "Google Sheets · створити таблицю", "Так, створити", "Таблицю створено", "Відкрити в Google Sheets"),
+    "sheets_append_rows": ("google", "Google Sheets · додати рядки", "Так, додати", "Рядки додано", "Відкрити в Google Sheets"),
+    "slides_create": ("google", "Google Slides · створити презентацію", "Так, створити", "Презентацію створено", "Відкрити в Google Slides"),
+    "slides_add_slide": ("google", "Google Slides · додати слайд", "Так, додати", "Слайд додано", "Відкрити в Google Slides"),
+    "gmail_create_draft": ("gmail", "Gmail · створити чернетку", "Так, створити чернетку", "Чернетку створено", "Відкрити в Gmail"),
+    "calendar_create_event": ("calendar", "Google Calendar · створити подію", "Так, додати подію", "Подію додано", "Відкрити в Calendar"),
 }
-PREVIEW_ROWS = 8  # стільки рядків таблиці показуємо в картці
+PREVIEW_ROWS = 50   # стільки рядків таблиці передаємо в картку (видно 3, решта — «Показати повністю»)
+MONTHS = ["СІЧ", "ЛЮТ", "БЕР", "КВІТ", "ТРАВ", "ЧЕРВ", "ЛИП", "СЕРП", "ВЕР", "ЖОВТ", "ЛИСТ", "ГРУД"]
+WEEKDAYS = ["понеділок", "вівторок", "середа", "четвер", "п’ятниця", "субота", "неділя"]
+
+
+def plural(n, one, few, many):
+    """1 рядок, 2 рядки, 5 рядків."""
+    if n % 10 == 1 and n % 100 != 11:
+        return f"{n} {one}"
+    if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14:
+        return f"{n} {few}"
+    return f"{n} {many}"
+
+
+def event_when(args):
+    """Блок дати («ГРУД / 28 / понеділок») і час «10:00–11:00» для картки події."""
+    start, end = str(args.get("start", "")), str(args.get("end", ""))
+    try:
+        begin = datetime.fromisoformat(start if not args.get("all_day") else start[:10])
+    except ValueError:
+        return None, start.replace("T", " ")
+    date = {"month": MONTHS[begin.month - 1], "day": str(begin.day), "weekday": WEEKDAYS[begin.weekday()]}
+    if args.get("all_day"):
+        last = end[:10] if end else ""
+        if last and last != start[:10] and len(last) == 10:
+            return date, f"увесь день, до {last[8:10]}.{last[5:7]}"
+        return date, "увесь день"
+    try:
+        finish = datetime.fromisoformat(end) if end else begin + timedelta(hours=1)  # як у calendar_create_event
+    except ValueError:
+        return date, begin.strftime("%H:%M")
+    if finish.date() != begin.date():
+        return date, f"{begin:%H:%M} — {finish:%d.%m %H:%M}"
+    return date, f"{begin:%H:%M}–{finish:%H:%M}"
 
 
 def describe_action(tool, args):
     """Картка для користувача. Її складає сервер з ТИХ САМИХ параметрів, що підуть
-    у Google, — тож модель не може написати одне, а зробити інше."""
-    fields, text, rows = [], None, None
-    if "title" in args and tool.endswith("_create"):
+    у сервіс, — тож модель не може написати одне, а зробити інше."""
+    if tool in ("issue_write", "add_issue_comment"):
+        return describe_github_action(tool, args)
+    if tool not in ACTION_KINDS:
+        return describe_other_action(tool, args)
+    service, subtitle, approve, done, open_label = ACTION_KINDS[tool]
+    card = {"service": service, "subtitle": subtitle, "heading": str(args.get("title", "")),
+            "approve": approve, "done": done, "open": open_label, "fields": [], "text": None}
+    fields = card["fields"]
+    if "title" in args and tool.endswith("_create") and tool != "calendar_create_event":
         fields.append(["Назва", str(args["title"])])
     for key, label in (("document", "Документ"), ("spreadsheet", "Таблиця"),
                        ("presentation", "Презентація"), ("sheet", "Аркуш")):
         if args.get(key):
             fields.append([label, str(args[key])])
+
     if tool in ("docs_create", "docs_append_text"):
-        text = str(args.get("text", ""))
-        fields.append(["Текст", f"{len(text)} символів"])
+        card["text"] = str(args.get("text", ""))
+        fields.append(["Обсяг", plural(len(card["text"]), "символ", "символи", "символів")])
+        if tool == "docs_append_text":
+            card["heading"] = "Дописати в документ"
     elif tool in ("sheets_create", "sheets_append_rows"):
-        all_rows = args.get("rows") or []
-        rows = [[str(c) for c in row] for row in all_rows[:PREVIEW_ROWS]]
-        fields.append(["Рядків", str(len(all_rows))])
+        rows = [[str(c) for c in row] for row in (args.get("rows") or [])]
+        columns = max((len(r) for r in rows), default=0)
+        # у новій таблиці перший рядок — заголовок; при дописуванні всі рядки — дані
+        header = rows[0] if tool == "sheets_create" and len(rows) > 1 else None
+        body = rows[1:] if header else rows
+        card["table"] = {"header": header, "rows": body[:PREVIEW_ROWS], "more": max(0, len(body) - PREVIEW_ROWS)}
+        fields.append(["Обсяг", f"{plural(len(body), 'рядок', 'рядки', 'рядків')} · "
+                                f"{plural(columns, 'стовпець', 'стовпці', 'стовпців')}"])
+        if tool == "sheets_append_rows":
+            card["heading"] = "Нові рядки в таблиці"
     elif tool == "slides_create":
         slides = args.get("slides") or []
-        fields.append(["Слайдів", str(len(slides))])
-        text = "\n".join(f"{i}. {s.get('title', '')}" for i, s in enumerate(slides, 1))
+        card["slides"] = {"items": [str(sl.get("title", "")) for sl in slides], "more": 0}
+        fields.append(["Обсяг", plural(len(slides), "слайд", "слайди", "слайдів")])
     elif tool == "slides_add_slide":
         fields.append(["Заголовок слайда", str(args.get("title", ""))])
-        text = str(args.get("body", ""))
+        card["text"] = str(args.get("body", "")) or None
     elif tool == "gmail_create_draft":
+        card["heading"] = str(args.get("subject", "")) or "Чернетка листа"
         fields += [["Кому", str(args.get("to", ""))], ["Тема", str(args.get("subject", ""))]]
         if args.get("reply_to_message_id"):
             fields.append(["Відповідь на лист", "так, у тій самій розмові"])
-        text = str(args.get("body", ""))
+        card["text"] = str(args.get("body", ""))
+        card["letter"] = True   # показати як лист на білому тлі
+        card["note"] = "Лише чернетка — надішлеш сама в Gmail"
     elif tool == "calendar_create_event":
-        when = str(args.get("start", "")).replace("T", " ")
-        if args.get("end"):
-            when += " — " + str(args["end"]).replace("T", " ")
-        fields.append(["Назва", str(args.get("title", ""))])
-        fields.append(["Коли", when + (" (увесь день)" if args.get("all_day") else "")])
+        card["event"], when = event_when(args)
+        fields.append(["Час", when])
         if args.get("location"):
             fields.append(["Місце", str(args["location"])])
-        text = str(args.get("description", "")) or None
-    elif tool in ("issue_write", "add_issue_comment"):
-        return describe_github_action(tool, args)
-    if tool not in ACTION_TITLES:
-        return describe_other_action(tool, args)
-    return {"title": ACTION_TITLES[tool], "fields": fields, "text": text, "rows": rows}
+        card["text"] = str(args.get("description", "")) or None
+    card["title"] = card["heading"] or subtitle  # старе поле: так картку зрозуміє й старий фронтенд
+    return card
 
 
 GITHUB_STATES = {"open": "відкритий", "closed": "закритий"}
@@ -239,41 +340,65 @@ def describe_github_action(tool, args):
     """Картка для GitHub: українською, з репозиторієм і номером issue,
     а якщо модель передала параметр, якого тут немає, — його теж видно (нічого не ховаємо)."""
     repo = f"{args.get('owner', '?')}/{args.get('repo', '?')}"
+    number = f"#{args.get('issue_number', '?')}"
     fields = [["Репозиторій", repo]]
+    card = {"service": "github", "fields": fields, "code_fields": ["Репозиторій"],
+            "open": "Відкрити на GitHub", "markdown": True, "text": str(args.get("body", "")) or None}
     known = {"owner", "repo", "method", "issue_number", "title", "body", "state", "labels"}
+    state = GITHUB_STATES.get(str(args.get("state", "")).lower(), str(args.get("state", ""))) if args.get("state") else ""
     if tool == "add_issue_comment":
-        title = "Додати коментар на GitHub"
-        fields.append(["Issue", f"#{args.get('issue_number', '?')}"])
+        card.update(subtitle="GitHub · додати коментар", heading=f"Коментар до issue {number}",
+                    approve="Так, додати коментар", done="Коментар додано")
+        fields.append(["Issue", number])
     elif args.get("method") == "update":
-        title = "Змінити issue на GitHub"
-        fields.append(["Issue", f"#{args.get('issue_number', '?')}"])
+        card.update(subtitle="GitHub · змінити issue",
+                    heading=f"Issue {number}" + (f" → {state}" if state else ""),
+                    approve={"закритий": "Так, закрити", "відкритий": "Так, відкрити знову"}.get(state, "Так, змінити"),
+                    done={"закритий": "Issue закрито", "відкритий": "Issue відкрито знову"}.get(state, "Issue змінено"))
+        fields.append(["Issue", number + (f" {args['title']}" if args.get("title") and not args.get("body") else "")])
+        if state:
+            card["change"] = {"label": "Зміна", "to": state}  # «Зміна: → закритий»
     else:
-        title = "Створити issue на GitHub"
-    if args.get("title"):
+        card.update(subtitle="GitHub · створити issue", heading=str(args.get("title", "")) or "Нове issue",
+                    approve="Так, створити issue", done="Issue створено")
+    if args.get("title") and (tool != "issue_write" or args.get("method") != "update" or args.get("body")):
         fields.append(["Назва", str(args["title"])])
-    if args.get("state"):
-        fields.append(["Стан", GITHUB_STATES.get(str(args["state"]).lower(), str(args["state"]))])
     if args.get("labels"):
-        fields.append(["Мітки", ", ".join(map(str, args["labels"]))])
+        card["labels"] = [str(label) for label in args["labels"]]
     for key, value in args.items():
         if key not in known:
             fields.append([key, value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)])
-    return {"title": title, "fields": fields, "text": str(args.get("body", "")) or None, "rows": None}
+    card["title"] = card["heading"]
+    return card
 
 
 def describe_other_action(tool, args):
     """Картка для інструментів інших MCP-серверів: опис від сервера і всі параметри як є."""
     title, server = mcp_servers.describe(tool)
-    fields = [["Сервіс", server]] if server else []
+    fields = []
     text = None
     for key, value in args.items():
         value = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
         if len(value) > 120 and text is None:
             text = value  # довгий параметр (текст листа, тіло issue) — окремим блоком повністю
-            fields.append([key, f"{len(value)} символів"])
+            fields.append([key, plural(len(value), "символ", "символи", "символів")])
         else:
             fields.append([key, value])
-    return {"title": title, "fields": fields, "text": text, "rows": None}
+    return {"service": mcp_servers.owner_id(tool), "subtitle": f"{server or 'Сервіс'} · {tool}",
+            "heading": title, "title": title, "approve": "Так, виконати", "done": "Виконано",
+            "open": "Відкрити", "fields": fields, "text": text}
+
+
+def action_link(result):
+    """Посилання «Відкрити в …» з результату інструмента (GitHub дає адресу API — перетворюємо)."""
+    if not isinstance(result, dict):
+        return ""
+    issue = result.get("issue") if isinstance(result.get("issue"), dict) else {}
+    url = result.get("html_url") or issue.get("html_url") or result.get("url") or issue.get("url") or ""
+    match = re.match(r"https://api\.github\.com/repos/([^/]+/[^/]+)/(issues|pulls)/(\d+)", url)
+    if match:
+        url = f"https://github.com/{match[1]}/{match[2]}/{match[3]}"
+    return url if url.startswith("https://") else ""
 
 
 def propose_action(tool, arguments_json):
@@ -306,18 +431,20 @@ def available_tools(use_knowledge, use_web, services=()):
     return [t for t in TOOLS if t["function"]["name"] not in hidden] + mcp_tools(services)
 
 
-def run_agent(history, chat_id, use_knowledge=True, use_web=False, services=(), sources=None):
+def run_agent(history, chat_id, use_knowledge=True, use_web=False, services=(), sources=None, steps=None):
     """Цикл агента: модель або відповідає, або просить викликати інструмент.
     Ми викликаємо його, додаємо результат в історію і питаємо модель знову.
     chat_id — щоб search_knowledge шукав лише у файлах цього чату.
     Інструменти MCP виконує не tools.py, а їхній MCP-сервер (через mcp_client).
     Інструмент MCP, що ЗМІНЮЄ дані, агент не виконує: зупиняється і повертає
     дію, яку користувач має підтвердити кнопкою «Так».
+    steps — список, у який дописуємо зроблені кроки (для «Зроблено за N кроків»).
     Повертає (відповідь, джерела, дія на підтвердження або None)."""
     tools = available_tools(use_knowledge, use_web, services)
     mcp_names = {t["function"]["name"] for t in mcp_tools(services)}
     write_names = {name for name in mcp_names if not mcp_servers.is_read_only(name)}
     sources = sources if sources is not None else []
+    steps = steps if steps is not None else []
     web_searches = 0
     for _ in range(MAX_TOOL_STEPS):
         message = client.chat.completions.create(
@@ -332,6 +459,7 @@ def run_agent(history, chat_id, use_knowledge=True, use_web=False, services=(), 
         write_call = next((c for c in message.tool_calls if c.function.name in write_names), None)
         action = write_call and propose_action(write_call.function.name, write_call.function.arguments)
         if action:
+            steps.append({"text": "Підготувала картку для «Так»", "detail": action["preview"].get("heading") or ""})
             text = (message.content or "").strip() or ACTION_INTRO
             return text, keep_cited_sources(text, sources), action
 
@@ -359,6 +487,8 @@ def run_agent(history, chat_id, use_knowledge=True, use_web=False, services=(), 
                 web_searches += name == "search_web"
             if name in ("search_knowledge", "search_web"):
                 collect_sources(name, result, sources)
+            if name not in write_names:
+                steps.append(describe_step(name, result))
             history.append({
                 "role": "tool",
                 "tool_call_id": call.id,  # щоб модель знала, на який виклик це відповідь
@@ -473,6 +603,17 @@ def mcp_status():
     return mcp_servers.status()
 
 
+@app.post("/mcp/{service_id}/check")
+def mcp_check(service_id: str):
+    """Кнопка «Ще раз» / «Перевірити зараз»: заново підключаємось до сервера.
+    .env перечитуємо — щоб щойно доданий GITHUB_TOKEN підхопився без перезапуску NUYRA."""
+    load_dotenv(override=True)
+    result = mcp_servers.check(service_id)
+    if result is None:
+        raise HTTPException(404, "Немає такого сервісу")
+    return result
+
+
 @app.get("/google/status")
 def google_status():
     """Чи підключений Google (для статусу біля перемикача «Google»)."""
@@ -541,14 +682,15 @@ def send_message(chat_id: int, req: ChatRequest):
     history = build_history(previous, chat_id, req.use_knowledge, req.use_web, services)
     history.append({"role": "user", "content": text})
 
+    steps = []
     try:
-        answer, sources, action = run_agent(history, chat_id, req.use_knowledge, req.use_web, services)
+        answer, sources, action = run_agent(history, chat_id, req.use_knowledge, req.use_web, services, steps=steps)
     except APIError:
         raise HTTPException(status_code=502, detail="Groq не відповів, спробуй ще раз")
 
     # зберігаємо обидва повідомлення лише коли відповідь успішна
     user_message = db.add_message(chat_id, "user", text)
-    assistant_message = db.add_message(chat_id, "assistant", answer, sources, action)
+    assistant_message = db.add_message(chat_id, "assistant", answer, sources, action, steps)
 
     title = chat["title"]
     if not previous:  # це перше повідомлення в чаті — час придумати назву
@@ -573,12 +715,13 @@ def regenerate(chat_id: int, req: RegenerateRequest | None = None):
     try:
         services = enabled_services(req)
         history = build_history(messages, chat_id, req.use_knowledge, req.use_web, services)
-        answer, sources, action = run_agent(history, chat_id, req.use_knowledge, req.use_web, services)
+        steps = []
+        answer, sources, action = run_agent(history, chat_id, req.use_knowledge, req.use_web, services, steps=steps)
     except APIError:
         raise HTTPException(status_code=502, detail="Groq не відповів, спробуй ще раз")
 
     db.delete_message(old_answer["id"])  # стару відповідь видаляємо лише після успіху
-    return db.add_message(chat_id, "assistant", answer, sources, action)
+    return db.add_message(chat_id, "assistant", answer, sources, action, steps)
 
 
 @app.post("/chats/{chat_id}/actions/{message_id}")
@@ -589,7 +732,7 @@ def answer_action(chat_id: int, message_id: int, req: ActionRequest):
     message = db.get_message(message_id)
     if not message or message["chat_id"] != chat_id or not message["action"]:
         raise HTTPException(status_code=404, detail="Дію не знайдено")
-    if not db.claim_action(message_id):  # pending → running, лише один раз
+    if not db.claim_action(message_id, retry=req.approve):  # pending (або failed — «Спробувати ще») → running
         raise HTTPException(status_code=409, detail="Цю дію вже виконано або скасовано")
 
     action = message["action"]
@@ -601,6 +744,8 @@ def answer_action(chat_id: int, message_id: int, req: ActionRequest):
         except ValueError:
             result = {"text": raw}
         status = "failed" if isinstance(result, dict) and "error" in result else "done"
+        if status == "done" and isinstance(result, dict) and action_link(result):
+            result["link"] = action_link(result)  # для кнопки «Відкрити в …» у картці
     else:
         result = {"declined": "Користувач натиснув «Ні» — дію не виконано. "
                               "Не пропонуй її знову, доки користувач сам не попросить."}
@@ -620,16 +765,20 @@ def answer_action(chat_id: int, message_id: int, req: ActionRequest):
     sources = []
     if status == "done":
         collect_google_source(json.dumps(result), sources)
+    # перший крок — сама дія, яку користувач підтвердив
+    done_text = (action["preview"].get("done") or "Виконала дію") if status == "done" else "Дія не вдалася"
+    steps = [{"text": done_text, "detail": "ти відповіла «Так»"}]
     try:
         # сервер цієї дії лишаємо увімкненим, щоб модель могла продовжити роботу з ним
         services = enabled_services(req) | {action.get("server", "google")}
         history = build_history(messages, chat_id, req.use_knowledge, req.use_web, services, message_id)
-        answer, sources, next_action = run_agent(history, chat_id, req.use_knowledge, req.use_web, services, sources)
+        answer, sources, next_action = run_agent(history, chat_id, req.use_knowledge, req.use_web, services,
+                                                 sources, steps)
     except APIError:
         # Groq не відповів — дія вже виконана, тож відповідаємо самі, без моделі
         answer, next_action = action_fallback(status, result), None
 
-    reply = db.add_message(chat_id, "assistant", answer, sources, next_action)
+    reply = db.add_message(chat_id, "assistant", answer, sources, next_action, steps)
     updated = db.get_message(message_id)
     updated.pop("chat_id")
     return {"action_message": updated, "message": reply}

@@ -35,6 +35,12 @@
       --tab-shadow: rgba(46, 26, 71, 0.12);
       --error: #d6336c;
       --error-soft: #fde8ef;  /* плашка файлу, який не вдалося додати */
+      --error-text: #b4235a;  /* текст помилки */
+      --error-border: #f3b6cb; /* рамка картки з помилкою */
+      --lilac: #b388ff;       /* рамка картки «очікує» */
+      --switch-off: #b9a8dc;  /* вимкнений перемикач */
+      --overlay: rgba(46, 26, 71, 0.45); /* затемнення під bottom sheet */
+      --menu-shadow: rgba(46, 26, 71, 0.18);
       --font: Manrope, system-ui, -apple-system, "Segoe UI", sans-serif;
       --font-logo: Unbounded, Manrope, sans-serif;
       --font-code: "JetBrains Mono", Consolas, ui-monospace, monospace;
@@ -54,6 +60,11 @@
       --tab-shadow: rgba(0, 0, 0, 0.4);
       --error: #ff7aa2;
       --error-soft: rgba(255, 122, 162, 0.14);
+      --error-text: #ff8fb3;
+      --error-border: #6b2a40;
+      --switch-off: #4a3d68;
+      --overlay: rgba(0, 0, 0, 0.6);
+      --menu-shadow: rgba(0, 0, 0, 0.5);
       color-scheme: dark;
     }
 
@@ -219,6 +230,8 @@
     .heading { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; }
     #chat-title { margin: 0; font-size: 17px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     #chat-subtitle { font-size: 13px; color: var(--muted); }
+    #chat-subtitle-mobile { display: none; font-size: 12px; color: var(--muted); }
+    #chat-subtitle-mobile.waiting { color: var(--accent-text); font-weight: 700; }
     .title-input {
       width: 100%;
       height: 30px;
@@ -399,57 +412,120 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      height: 30px;
-      max-width: 100%;
-      padding: 0 12px;
+      height: 32px;
+      max-width: 300px;
+      padding: 0 12px 0 10px;
       border: 1px solid var(--border);
       border-radius: 999px;
       background: var(--panel);
-      color: var(--accent-text);
-      font-size: 12px;
-      font-weight: 600;
-    }
-    .source-chip span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    a.source-chip { text-decoration: none; max-width: 260px; }
-    a.source-chip:hover { border-color: var(--accent); }
-
-    /* ✋ картка дії в Google: NUYRA питає «Так / Ні» перед будь-якою зміною */
-    .action-card {
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      background: var(--panel);
-      padding: 14px 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      max-width: 560px;
-      box-shadow: 0 4px 14px var(--shadow);
-    }
-    .action-card.pending { border-color: var(--accent); }
-    .action-head { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--accent-text); }
-    .action-fields { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13px; margin: 0; }
-    .action-fields dt { color: var(--muted); }
-    .action-fields dd { margin: 0; overflow-wrap: anywhere; }
-    .action-text {
-      max-height: 180px;
-      overflow: auto;
-      white-space: pre-wrap;
+      color: var(--text);
       font-size: 13px;
-      background: var(--soft-2);
-      border-radius: 10px;
-      padding: 10px 12px;
-      margin: 0;
+      font-weight: 600;
+      text-decoration: none;
     }
-    .action-rows { border-collapse: collapse; font-size: 12px; }
-    .action-rows td { border: 1px solid var(--border); padding: 4px 8px; }
-    .action-buttons { display: flex; gap: 8px; }
-    .action-buttons button { height: 38px; padding: 0 16px; border-radius: 999px; font-weight: 700; font-size: 13px; }
-    .action-yes { background: var(--accent); color: var(--on-accent); }
-    .action-no { border: 1px solid var(--border); color: var(--muted); }
-    .action-buttons button:disabled { opacity: .5; cursor: default; }
-    .action-state { font-size: 13px; font-weight: 700; color: var(--muted); }
-    .action-state.done { color: var(--accent-text); }
-    .action-state.failed { color: var(--error); }
+    .source-chip svg { flex-shrink: 0; color: var(--accent-text); }
+    .source-chip .name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .source-chip .meta { flex-shrink: 0; color: var(--muted); font-weight: 500; white-space: nowrap; }
+    a.source-chip:hover { border-color: var(--accent); }
+    .source-more {
+      height: 32px; padding: 0 12px; border: 1px dashed var(--dashed); border-radius: 999px;
+      color: var(--accent-text); font-size: 13px; font-weight: 700;
+    }
+    .source-more:hover { border-color: var(--accent); }
+
+    /* «Зроблено за N кроків»: що NUYRA прочитала й зробила перед відповіддю */
+    .steps { max-width: 460px; border: 1px solid var(--border); border-radius: 16px; background: var(--panel); padding: 0 14px; }
+    .steps summary {
+      list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; min-height: 44px;
+      font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted);
+    }
+    .steps summary::-webkit-details-marker { display: none; }
+    .steps summary::after {
+      content: ""; margin-left: auto; width: 7px; height: 7px;
+      border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+      transform: rotate(45deg) translateY(-2px); transition: transform 0.15s;
+    }
+    .steps[open] summary::after { transform: rotate(-135deg) translateY(-2px); }
+    .steps summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+    .steps ol { list-style: none; margin: 0; padding: 0 0 14px; display: flex; flex-direction: column; gap: 8px; }
+    .steps li { display: flex; align-items: flex-start; gap: 10px; font-size: 13px; line-height: 20px; }
+    .step-dot {
+      flex-shrink: 0; width: 20px; height: 20px; border-radius: 50%;
+      background: var(--accent); color: var(--on-accent);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .steps .detail { color: var(--muted); overflow-wrap: anywhere; }
+
+    /* ✋ картка дії: NUYRA показує точний вміст і чекає «Так / Ні» перед будь-якою зміною */
+    .action-card { width: 100%; max-width: 560px; border: 1px solid var(--border); border-radius: 18px; background: var(--panel); color: var(--text); }
+    .action-card.pending { border: 1.5px solid var(--lilac); }
+    .action-card.failed { border: 1.5px solid var(--error-border); }
+    .action-card.declined { opacity: 0.6; }
+    .ac-head { display: flex; align-items: center; gap: 12px; padding: 16px 18px 14px; }
+    .ac-titles { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .ac-sub { font-size: 12px; font-weight: 700; color: var(--muted); }
+    .ac-heading { font-size: 16px; line-height: 1.35; overflow-wrap: anywhere; }
+    .ac-badge {
+      flex-shrink: 0; height: 26px; padding: 0 10px; border-radius: 999px;
+      background: var(--soft); color: var(--accent-text);
+      font-size: 12px; font-weight: 800; display: inline-flex; align-items: center; white-space: nowrap;
+    }
+    .ac-badge.declined { background: var(--soft-2); color: var(--muted); }
+    .ac-badge.failed { background: var(--error-soft); color: var(--error-text); }
+    .ac-fields { margin: 0; padding: 0 18px; display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 6px 12px; font-size: 14px; }
+    .ac-fields dt { color: var(--muted); }
+    .ac-fields dd { margin: 0; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+    .ac-fields code { font-family: var(--font-code); font-size: 13px; padding: 1px 6px; border-radius: 6px; background: var(--soft-2); }
+    .ac-labels { display: flex; flex-wrap: wrap; gap: 6px; }
+    .ac-label { height: 24px; padding: 0 10px; border-radius: 999px; background: var(--soft); color: var(--accent-text); font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; }
+    .ac-change { display: inline-flex; align-items: center; gap: 6px; }
+    .ac-change span { color: var(--muted); font-weight: 500; }
+    .ac-event { display: flex; gap: 16px; align-items: flex-start; padding: 0 18px; }
+    .ac-event .ac-fields { flex: 1; min-width: 0; padding: 0; }
+    .ac-date {
+      flex-shrink: 0; width: 76px; padding: 8px 0; border: 1px solid var(--border); border-radius: 14px;
+      background: var(--panel); display: flex; flex-direction: column; align-items: center;
+    }
+    .ac-date .m { font-size: 12px; font-weight: 800; letter-spacing: 0.08em; color: var(--accent-text); }
+    .ac-date .d { font-family: var(--font-logo); font-size: 30px; font-weight: 700; line-height: 1.15; }
+    .ac-date .w { font-size: 12px; color: var(--muted); }
+    .ac-preview-wrap { display: flex; flex-direction: column; gap: 4px; padding: 12px 18px 0; }
+    .ac-preview { max-height: 170px; overflow: hidden; padding: 14px; border-radius: 12px; background: var(--soft-2); font-size: 14px; line-height: 1.6; }
+    .ac-preview.expanded { max-height: none; }
+    .ac-preview.letter { background: var(--panel); border: 1px solid var(--border); }
+    .ac-preview .plain { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+    .ac-preview .md > :first-child { margin-top: 0; }
+    .ac-preview .md > :last-child { margin-bottom: 0; }
+    .ac-preview table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .ac-preview th, .ac-preview td { padding: 6px 8px; text-align: left; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+    .ac-preview th { font-weight: 800; }
+    .ac-rest { padding-top: 8px; font-size: 12px; color: var(--muted); }
+    /* таблиця і слайди: згорнуто — 3 рядки / 4 слайди, решта після «Показати повністю» */
+    .ac-preview.list { max-height: none; }
+    .ac-preview.list:not(.expanded) tbody tr:nth-child(n+4),
+    .ac-preview.list:not(.expanded) .ac-slide:nth-child(n+5) { display: none; }
+    .ac-preview.list.expanded .ac-rest.collapsed, .ac-preview.list:not(.expanded) .ac-rest.full { display: none; }
+    .ac-slides { display: flex; flex-direction: column; gap: 8px; }
+    .ac-slide { display: flex; align-items: center; gap: 10px; }
+    .ac-thumb {
+      flex-shrink: 0; width: 56px; height: 34px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel);
+      display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; color: var(--accent-text);
+    }
+    .ac-expand { align-self: flex-start; height: 36px; padding: 0 4px; color: var(--accent-text); font-weight: 700; font-size: 13px; }
+    .ac-note { margin: 12px 18px 0; display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--soft); color: var(--accent-text); font-size: 13px; font-weight: 700; }
+    .ac-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 16px 18px; }
+    .ac-btn { height: 44px; padding: 0 16px; border: 1px solid var(--border); border-radius: 12px; color: var(--text); font-weight: 700; font-size: 14px; display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
+    .ac-btn.primary { padding: 0 18px; border-color: transparent; background: var(--accent); color: var(--on-accent); }
+    .ac-btn.primary:not(:disabled):hover { filter: brightness(1.08); }
+    .ac-btn:disabled { opacity: 0.5; cursor: default; }
+    .ac-btn.primary:disabled { opacity: 0.6; }
+    a.ac-btn { color: var(--accent-text); }
+    .ac-done { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; color: var(--accent-text); }
+    .ac-declined { font-size: 14px; color: var(--muted); }
+    .ac-error { flex: 1 1 220px; display: flex; gap: 8px; align-items: flex-start; font-size: 14px; font-weight: 600; color: var(--error-text); overflow-wrap: anywhere; }
+    .ac-error svg { flex-shrink: 0; margin-top: 3px; }
+    .spinner { width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 0.8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
 
     /* кнопки під повідомленням */
     .actions { display: flex; gap: 2px; margin-left: -10px; }
@@ -522,6 +598,10 @@
     .suggestion-text { display: flex; flex-direction: column; gap: 2px; }
     .suggestion-text b { font-size: 15px; }
     .suggestion-text span { font-size: 13px; color: var(--muted); }
+    /* сервіс не підключено: пунктир, приглушена іконка, «Підключити» веде на «Підключення» */
+    .suggestion.off { border-style: dashed; border-color: var(--dashed); }
+    .suggestion.off .suggestion-icon { background: var(--soft-2); color: var(--muted); }
+    .suggestion.off em { font-style: normal; font-weight: 700; color: var(--accent-text); }
     /* «База знань цього чату порожня» — сюди теж можна перетягнути файл */
     .kb-empty {
       display: flex;
@@ -738,8 +818,110 @@
       gap: 6px;
     }
     .pill[aria-pressed="true"] { border-color: transparent; background: var(--soft); color: var(--accent-text); font-weight: 700; }
-    /* Google не підключено (немає входу) — перемикач приглушений, клік пояснює, що робити */
-    .pill.unavailable { opacity: .55; border-style: dashed; }
+    /* 🔌 «Сервіси» (MCP): пігулка в полі вводу і меню з перемикачами */
+    .svc-wrap { position: relative; }
+    #services-btn { padding: 0 12px 0 10px; font-weight: 700; }
+    #services-btn[aria-expanded="true"] { border-color: var(--accent); background: var(--soft); color: var(--accent-text); }
+    .svc-minis { display: flex; gap: 2px; }
+    .svc-minis:empty { display: none; }
+    .svc-mini {
+      width: 22px; height: 22px; border-radius: 50%;
+      background: var(--soft); color: var(--accent-text);
+      display: flex; align-items: center; justify-content: center;
+    }
+    #services-menu {
+      position: absolute;
+      left: 0;
+      bottom: calc(100% + 10px);
+      z-index: 20;
+      width: 400px;
+      max-width: calc(100vw - 32px);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 8px;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      background: var(--panel);
+      color: var(--text);
+      box-shadow: 0 20px 50px var(--menu-shadow);
+    }
+    #services-menu[hidden], #services-backdrop { display: none; }
+    .svc-head { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px 6px; }
+    .svc-head > div { flex: 1; display: flex; flex-direction: column; }
+    .svc-head b { font-size: 15px; }
+    .svc-head span { font-size: 12px; color: var(--muted); }
+    .svc-handle, .svc-close { display: none; }
+    .svc-row { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 4px 6px 10px; border-radius: 12px; }
+    .svc-tile {
+      flex-shrink: 0; width: 36px; height: 36px; border-radius: 10px;
+      background: var(--soft); color: var(--accent-text);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .svc-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .svc-text b { font-size: 14px; }
+    .svc-text span { font-size: 12px; color: var(--muted); }
+    .svc-row.off .svc-tile { background: var(--soft-2); color: var(--muted); }
+    .svc-row.off b { color: var(--muted); }
+    .svc-row.down .svc-text span { display: flex; align-items: center; gap: 4px; color: var(--error-text); }
+    .switch { flex-shrink: 0; width: 52px; height: 44px; display: flex; align-items: center; justify-content: center; }
+    .switch .track { position: relative; display: block; width: 46px; height: 28px; border-radius: 999px; background: var(--switch-off); transition: background 0.15s; }
+    .switch .knob { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(46, 26, 71, 0.25); transition: left 0.15s; }
+    .switch[aria-checked="true"] .track { background: var(--accent); }
+    .switch[aria-checked="true"] .knob { left: 21px; }
+    .switch:focus-visible { outline: none; }
+    .switch:focus-visible .track { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .svc-link {
+      flex-shrink: 0; display: inline-flex; align-items: center; height: 40px; padding: 0 12px;
+      border: 1px solid var(--border); border-radius: 10px;
+      color: var(--accent-text); font-size: 13px; font-weight: 700;
+    }
+    .svc-link:disabled { opacity: 0.6; }
+    .svc-divider { height: 1px; margin: 4px 6px; background: var(--border); }
+    .svc-manage { width: 100%; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 10px; border-radius: 12px; color: var(--accent-text); font-size: 14px; font-weight: 700; }
+    .svc-manage span { flex: 1; text-align: left; }
+    .svc-manage:hover { background: var(--soft-2); }
+
+    /* 🔌 сторінка «Підключення» */
+    #connections-scroll { flex: 1; overflow-y: auto; }
+    .conn-content { width: 100%; max-width: 1080px; margin: 0 auto; padding: 32px 32px 40px; display: flex; flex-direction: column; gap: 28px; }
+    .conn-intro { display: flex; flex-direction: column; gap: 16px; padding: 20px; border-radius: 20px; background: var(--soft); }
+    .conn-intro h2 { margin: 0; font-size: 15px; font-weight: 800; }
+    .conn-intro-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+    .conn-intro-cols > div { display: flex; flex-direction: column; gap: 4px; }
+    .conn-intro-icon {
+      width: 36px; height: 36px; margin-bottom: 6px; border-radius: 10px;
+      background: var(--panel); color: var(--accent-text);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .conn-intro-cols b { font-size: 14px; }
+    .conn-intro-cols p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+    .conn-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 20px; }
+    .conn-card { display: flex; flex-direction: column; gap: 16px; padding: 20px; border: 1px solid var(--border); border-radius: 20px; background: var(--panel); scroll-margin: 20px; }
+    .conn-card.focused { border-color: var(--accent); }
+    .conn-head { display: flex; align-items: center; gap: 14px; }
+    .conn-head .svc-tile { width: 48px; height: 48px; border-radius: 14px; }
+    .conn-head .svc-tile.off { background: var(--soft-2); color: var(--muted); }
+    .conn-head > div { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+    .conn-head b { font-size: 17px; }
+    .conn-status {
+      height: 26px; padding: 0 10px; border-radius: 999px; background: var(--soft-2); color: var(--muted);
+      font-size: 12px; font-weight: 800; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+    }
+    .conn-status.ok { background: var(--soft); color: var(--accent-text); }
+    .conn-status.ok::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+    .conn-status.relogin { background: var(--error-soft); color: var(--error-text); }
+    .conn-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+    .conn-list li { display: flex; align-items: flex-start; gap: 10px; line-height: 20px; }
+    .conn-list svg { flex-shrink: 0; margin-top: 2px; color: var(--accent-text); }
+    .conn-list li.no { color: var(--muted); }
+    .conn-list li.no svg { color: var(--muted); }
+    .conn-steps { margin: 0; padding: 14px 14px 14px 34px; border-radius: 12px; background: var(--soft-2); font-size: 13px; line-height: 1.6; display: flex; flex-direction: column; gap: 6px; overflow-wrap: anywhere; }
+    .conn-steps code { font-family: var(--font-code); font-size: 12px; color: var(--text); background: var(--panel); padding: 1px 6px; border-radius: 6px; }
+    .conn-foot { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--border); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .conn-foot > span { flex: 1 1 180px; font-size: 13px; color: var(--muted); }
+    body.connections-open .chat-tabs, body.connections-open .menu-wrap { display: none !important; }
+    .svc-empty { padding: 10px; font-size: 13px; color: var(--muted); }
     .spacer { flex: 1; }
     #send {
       width: 44px;
@@ -787,6 +969,10 @@
       .heading { align-items: center; text-align: center; }
       #chat-title { font-size: 15px; max-width: 100%; }
       #chat-subtitle { font-size: 12px; }
+      #chat-subtitle, #chat-subtitle-mobile { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      /* на телефоні під назвою — що важливіше зараз: картка «Так / Ні» або увімкнені сервіси */
+      .heading.has-mobile #chat-subtitle { display: none; }
+      .heading.has-mobile #chat-subtitle-mobile { display: block; }
       .title-input { margin: 0; font-size: 15px; text-align: center; }
       .tabs-mobile {
         display: grid;
@@ -803,11 +989,24 @@
       .bot-avatar svg { width: 14px; height: 14px; }
       .bot-body { grid-column: 1 / -1; }
       .action { width: 44px; height: 44px; }
+      .ac-head { padding: 14px 14px 12px; gap: 10px; }
+      .ac-fields { padding: 0 14px; grid-template-columns: 84px minmax(0, 1fr); }
+      .ac-event { padding: 0 14px; gap: 12px; }
+      .ac-event .ac-fields { padding: 0; }
+      .ac-preview-wrap { padding: 12px 14px 0; }
+      .ac-note { margin: 12px 14px 0; }
+      .ac-foot { padding: 14px; }
       .actions { margin-left: -8px; }
       .user-row .actions { opacity: 1; }  /* на телефоні немає наведення — кнопки видно завжди */
       .welcome h2 { font-size: 26px; }
       .suggestions { grid-template-columns: minmax(0, 1fr); }
       .kb-content { padding: 20px 16px 32px; gap: 24px; }
+      .conn-content { padding: 20px 16px 32px; gap: 20px; }
+      .conn-intro-cols { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+      /* іконка ліворуч від тексту — щоб пояснення не займало пів екрана */
+      .conn-intro-cols > div { display: grid; grid-template-columns: 36px minmax(0, 1fr); column-gap: 12px; row-gap: 2px; }
+      .conn-intro-icon { grid-row: span 2; margin: 0; }
+      .conn-card { padding: 16px; }
       #dropzone { padding: 28px 16px; }
       .upload-row { padding: 14px 16px; gap: 12px; }
       .composer-wrap { padding: 10px 12px 18px; }
@@ -817,8 +1016,27 @@
       #attach { width: 44px; height: 44px; }
       .pill { height: 44px; }
       /* на телефоні «Пошук в інтернеті» — лише іконка глобуса, щоб ряд не переносився */
-      #web-toggle, #google-toggle { width: 44px; padding: 0; justify-content: center; }
-      #web-toggle .pill-label, #google-toggle .pill-label { display: none; }
+      #web-toggle, #services-btn { width: 44px; padding: 0; justify-content: center; }
+      #web-toggle .pill-label, #services-btn .pill-label, #services-btn .svc-minis { display: none; }
+      .svc-wrap { position: static; }
+      /* міні-іконок на телефоні немає — увімкнені сервіси видно за кольором кнопки */
+      #services-btn.has-on { border-color: transparent; background: var(--soft); color: var(--accent-text); }
+      #services-menu {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 41;
+        width: auto;
+        max-width: none;
+        max-height: 85vh;
+        overflow-y: auto;
+        padding: 6px 12px calc(16px + env(safe-area-inset-bottom));
+        border-radius: 24px 24px 0 0;
+      }
+      .svc-handle { display: block; width: 40px; height: 5px; margin: 4px auto 2px; border-radius: 999px; background: var(--border); }
+      .svc-close { display: flex; width: 44px; height: 44px; margin: -6px -4px 0 0; }
+      #services-backdrop:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 40; background: var(--overlay); }
       #status:empty { display: none; }
       #status { padding-top: 6px; }
       .hint { display: none; }
@@ -846,6 +1064,7 @@
     <div class="profile">
       <div class="avatar" id="avatar" aria-hidden="true"></div>
       <span class="profile-name" id="profile-name"></span>
+      <button id="connections-btn" class="icon-btn" type="button" aria-label="Підключення" title="Підключення"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></svg></button>
     </div>
   </aside>
   <div id="backdrop"></div>
@@ -856,6 +1075,7 @@
       <div class="heading">
         <h1 id="chat-title"></h1>
         <span id="chat-subtitle"></span>
+        <span id="chat-subtitle-mobile"></span>
       </div>
       <div class="chat-tabs" role="tablist" aria-label="Розділи чату">
         <button class="tab tab-chat" type="button" role="tab" aria-selected="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Розмова</button>
@@ -896,7 +1116,20 @@
             <button id="attach" class="icon-btn" type="button" aria-label="Прикріпити файл до бази знань чату" title="Прикріпити файл до бази знань чату"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/></svg></button>
             <button id="kb-toggle" class="pill" type="button" aria-pressed="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/></svg>Файли чату</button>
             <button id="web-toggle" class="pill" type="button" aria-pressed="false" aria-label="Пошук в інтернеті"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg><span class="pill-label">Пошук в інтернеті</span></button>
-            <button id="google-toggle" class="pill" type="button" aria-pressed="false" aria-label="Google Docs, Sheets і Slides"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h8"/></svg><span class="pill-label">Google</span></button>
+            <div class="svc-wrap">
+              <button id="services-btn" class="pill" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="services-menu" aria-label="Сервіси"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></svg><span class="pill-label">Сервіси</span><span class="svc-minis" aria-hidden="true"></span></button>
+              <div id="services-menu" role="dialog" aria-label="Сервіси" hidden>
+                <div class="svc-handle" aria-hidden="true"></div>
+                <div class="svc-head">
+                  <div><b>Сервіси</b><span>Читаю сама, а змінюю лише після твого «Так»</span></div>
+                  <button class="icon-btn svc-close" type="button" aria-label="Закрити"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+                </div>
+                <div id="services-list"></div>
+                <div class="svc-divider"></div>
+                <button id="services-manage" class="svc-manage" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span>Керувати підключеннями</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+              </div>
+            </div>
+            <div id="services-backdrop" hidden></div>
             <span class="spacer"></span>
             <button id="send" type="submit" aria-label="Надіслати"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
           </div>
@@ -906,6 +1139,23 @@
     </div>
 
     <!-- вкладка «База знань» відкритого чату -->
+    <!-- сторінка «Підключення»: сервіси MCP, їхній стан і що вони вміють -->
+    <div id="connections-view" class="view" aria-label="Підключення" hidden>
+      <div id="connections-scroll">
+        <div class="conn-content">
+          <section class="conn-intro" aria-labelledby="conn-intro-title">
+            <h2 id="conn-intro-title">Що таке MCP і чому NUYRA питає «Так / Ні»</h2>
+            <div class="conn-intro-cols">
+              <div><span class="conn-intro-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></svg></span><b>MCP — як USB для AI</b><p>Спільна «мова», через яку NUYRA під’єднується до Gmail, Диска, календаря й GitHub.</p></div>
+              <div><span class="conn-intro-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span><b>Читає сама</b><p>Шукати й читати NUYRA може без питань — так відповіді швидші.</p></div>
+              <div><span class="conn-intro-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></span><b>Змінює — тільки після «Так»</b><p>Перш ніж щось створити, NUYRA показує точний вміст і чекає. Листи вона ніколи не надсилає — лише чернетки.</p></div>
+            </div>
+          </section>
+          <div id="connections-list" class="conn-grid"></div>
+        </div>
+      </div>
+    </div>
+
     <div id="kb-view" class="view" role="tabpanel" aria-label="База знань чату" hidden>
       <div id="kb-scroll">
         <div class="kb-content">
@@ -968,26 +1218,38 @@
       cancel: SVG('<path d="M6 6l12 12M18 6L6 18"/>', 18),
       done: SVG('<path d="M5 12l5 5 9-10"/>', 15, 2.4),
       file: SVG('<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/>', 14, 2),
-      globe: SVG('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/>', 14, 2),
-      doc: SVG('<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>', 14, 2),
-      sheet: SVG('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/>', 14, 2),
-      slides: SVG('<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4M8 21h8"/>', 14, 2),
-      mail: SVG('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>', 14, 2),
-      github: SVG('<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 8.5v7M18 10.5c0 4-6 3-11 5.5"/>', 14, 2),
-      event: SVG('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', 14, 2),
+      globe: SVG('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/>', 15, 2),
+      doc: SVG('<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>', 15, 2),
+      sheet: SVG('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/>', 15, 2),
+      slides: SVG('<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4M8 21h8"/>', 15, 2),
+      mail: SVG('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>', 15, 2),
+      github: SVG('<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 8.5v7M18 10.5c0 4-6 3-11 5.5"/>', 15, 2),
+      event: SVG('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', 15, 2),
+      yes: SVG('<path d="M5 12l5 5 9-10"/>', 16, 2),
+      no: SVG('<path d="M7 7l10 10M17 7L7 17"/>', 16, 2),
+      book: SVG('<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5V5.5"/>', 15, 2),
+      tick: SVG('<path d="M5 12l5 5 9-10"/>', 12, 3),
+      lock: SVG('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', 15, 2),
+      external: SVG('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>', 15, 2),
+      warn: SVG('<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/>', 13, 2),
       clip: SVG('<path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/>', 13, 2.2),
-      list: SVG('<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>', 19),
-      bulb: SVG('<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.9V16h5v-.2c0-.8.4-1.5 1-1.9A6 6 0 0 0 12 3z"/>', 19),
-      notes: SVG('<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>', 19),
-      exam: SVG('<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>', 19),
     };
+    // контурні іконки сервісів (не логотипи брендів): Drive — папка з трикутником, Gmail — конверт…
+    const SERVICE_ICONS = {
+      google: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10l3 5H9z"/>',
+      gmail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+      calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+      github: '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 8.5v7M18 10.5c0 4-6 3-11 5.5"/>',
+    };
+    const serviceIcon = (id, size = 18) => SVG(SERVICE_ICONS[id] || SERVICE_ICONS.google, size);
 
     // підказки на екрані привітання: клік — і текст з'являється в полі вводу
+    // підказки нового чату — кожна про свій сервіс; клік вмикає сервіс і підставляє питання
     const SUGGESTIONS = [
-      { icon: "list", title: "Склади план доповіді", hint: "Структура, тези й джерела на твою тему", prompt: "Склади план доповіді на тему: " },
-      { icon: "bulb", title: "Поясни тему простими словами", hint: "З прикладами, ніби вперше чуєш", prompt: "Поясни простими словами, з прикладами: " },
-      { icon: "notes", title: "Зроби конспект лекції", hint: "З файлу в базі знань чату", prompt: "Зроби конспект за файлом з бази знань: " },
-      { icon: "exam", title: "Підготуй до іспиту", hint: "Питання для самоперевірки з відповідями", prompt: "Підготуй питання для самоперевірки з відповідями на тему: " },
+      { service: "calendar", title: "Що в мене завтра в календарі?", hint: "Google Calendar · лише читаю", prompt: "Що в мене завтра в календарі?" },
+      { service: "gmail", title: "Знайди лист від викладача про лабораторну", hint: "Gmail · лише читаю", prompt: "Знайди лист від викладача про лабораторну" },
+      { service: "google", title: "Зроби з конспекту Google-документ", hint: "Google Drive · спершу спитаю «Так»", prompt: "Зроби Google-документ з конспекту: " },
+      { service: "github", title: "Які відкриті issues у моєму репозиторії?", hint: "GitHub · лише читаю", prompt: "Які відкриті issues у моєму репозиторії?" },
     ];
 
     const $ = (id) => document.getElementById(id);
@@ -1003,7 +1265,10 @@
     const searchInput = $("chat-search");
     const kbToggle = $("kb-toggle");
     const webToggle = $("web-toggle");
-    const googleToggle = $("google-toggle");
+    const servicesBtn = $("services-btn");
+    const servicesMenu = $("services-menu");
+    const servicesList = $("services-list");
+    const servicesBackdrop = $("services-backdrop");
     const moreMenu = $("more-menu");
     const moreBtn = $("more-btn");
 
@@ -1013,8 +1278,13 @@
     let busy = false;           // чекаємо відповідь — нові запити не надсилаємо
     let useKnowledge = localStorage.getItem("useKnowledge") !== "false";
     let useWeb = localStorage.getItem("useWeb") === "true"; // за замовчуванням вимкнено
-    let useGoogle = localStorage.getItem("useGoogle") === "true"; // теж вимкнено
-    let googleStatus = { connected: false, reason: "Перевіряю підключення…" }; // з /google/status
+    // увімкнені MCP-сервіси (меню «Сервіси»); старий перемикач «Google» = ["google"]
+    let enabledServices = new Set(JSON.parse(localStorage.getItem("services")
+      || (localStorage.getItem("useGoogle") === "true" ? '["google"]' : "[]")));
+    let servicesStatus = {};    // з /mcp/status: {google: {label, description, connected, state, reason?}, ...}
+    let servicesError = "";     // /mcp/status не відповів
+    let openConnectHelp = null; // у якого сервісу на сторінці «Підключення» розгорнута інструкція
+    let lastChecked = null;     // сервіс, який щойно перевірили кнопкою «Перевірити зараз»
     let currentView = "chat";   // вкладка: "chat" (Розмова) або "kb" (База знань)
 
     // ---------- дрібні помічники ----------
@@ -1190,28 +1460,11 @@
       const article = botShell();
       article.appendChild(el("span", "bot-name", "NUYRA"));
       const body = el("div", "bot-body");
+      if (showSteps(message.steps)) body.appendChild(renderSteps(message.steps));
       body.appendChild(renderMarkdown(message.content));
       if (message.action) body.appendChild(renderActionCard(message));
 
-      if (message.sources && message.sources.length) {
-        const sources = el("div", "sources");
-        sources.appendChild(el("span", "sources-label", message.sources.length === 1 ? "Джерело:" : "Джерела:"));
-        for (const s of message.sources) {
-          if (s.type === "web" || s.type === "google") {
-            sources.appendChild(webChip(s));
-            continue;
-          }
-          const chip = el("span", "source-chip");
-          chip.innerHTML = ICONS.file;
-          // PDF — номер сторінки, DOCX — назва розділу, TXT/MD — сторінка 1
-          const where = s.page ? `с. ${s.page}` : s.section ? `«${s.section}»` : "";
-          const label = where ? `${s.file} · ${where}` : s.file;
-          chip.appendChild(el("span", "", label));
-          chip.title = label;
-          sources.appendChild(chip);
-        }
-        body.appendChild(sources);
-      }
+      if (message.sources && message.sources.length) body.appendChild(renderSources(message));
 
       const actions = el("div", "actions");
       actions.appendChild(iconButton("copy", "Копіювати", async (e) => {
@@ -1228,51 +1481,296 @@
       return article;
     }
 
+    // «Зроблено за 3 кроки»: один пошук у базі знань чи інтернеті не показуємо — для нього є чипи джерел
+    function showSteps(steps) {
+      if (!steps || !steps.length) return false;
+      return steps.length > 1 || !/^Пошукала в (базі знань|інтернеті)$/.test(steps[0].text);
+    }
+    function renderSteps(steps) {
+      const box = el("details", "steps");
+      box.open = true;
+      box.append(el("summary", "", `Зроблено за ${steps.length} ${plural(steps.length, "крок", "кроки", "кроків")}`));
+      const list = el("ol");
+      for (const step of steps) {
+        const item = el("li");
+        const dot = el("span", "step-dot");
+        dot.innerHTML = ICONS.tick;
+        const text = el("span");
+        text.append(el("span", "", step.text));
+        if (step.detail) text.append(el("span", "detail", ` · ${step.detail}`));
+        item.append(dot, text);
+        list.append(item);
+      }
+      box.append(list);
+      return box;
+    }
+
+    // ряд чипів «Джерела:»; більше п'яти — видно 4 і кнопка «ще +N»
+    const MAX_SOURCES = 5;
+    const expandedSources = new Set();
+    function renderSources(message) {
+      const row = el("div", "sources");
+      row.append(el("span", "sources-label", message.sources.length === 1 ? "Джерело:" : "Джерела:"));
+      const chips = message.sources.map(sourceChip);
+      const collapsed = chips.length > MAX_SOURCES && !expandedSources.has(message.id);
+      row.append(...(collapsed ? chips.slice(0, MAX_SOURCES - 1) : chips));
+      if (collapsed) {
+        const more = el("button", "source-more", `ще +${chips.length - (MAX_SOURCES - 1)}`);
+        more.type = "button";
+        more.setAttribute("aria-label", `Показати ще ${chips.length - (MAX_SOURCES - 1)} джерел`);
+        more.addEventListener("click", () => {
+          expandedSources.add(message.id);
+          const full = renderSources(message);
+          row.replaceWith(full);
+          full.querySelectorAll(".source-chip")[MAX_SOURCES - 1]?.focus();
+        });
+        row.append(more);
+      }
+      return row;
+    }
+
+    // вміст чипа: іконка, назва (обрізається «…») і сіра приписка « · с. 12»
+    function fillChip(chip, icon, name, meta) {
+      chip.innerHTML = icon;
+      chip.append(el("span", "name", name));
+      if (meta) chip.append(el("span", "meta", `· ${meta}`));
+      return chip;
+    }
+
+    function sourceChip(source) {
+      if (source.type === "web" || source.type === "google") return webChip(source);
+      // файл з бази знань: PDF — номер сторінки, DOCX — назва розділу, TXT/MD — сторінка 1
+      const where = source.page ? `с. ${source.page}` : source.section ? `«${source.section}»` : "";
+      const chip = fillChip(el("span", "source-chip"), ICONS.book, source.file, where);
+      chip.title = where ? `${source.file} · ${where}` : source.file;
+      return chip;
+    }
+
+    const SHORT_MONTHS = ["січ", "лют", "бер", "квіт", "трав", "черв", "лип", "серп", "вер", "жовт", "лист", "груд"];
+    // «2026-12-28» → «28 груд»
+    function shortDate(iso) {
+      const [, month, day] = String(iso).split("-").map(Number);
+      return month && day ? `${day} ${SHORT_MONTHS[month - 1]}` : "";
+    }
+
     // картка дії в Google: що саме зміниться (це складає сервер з точних параметрів) і «Так / Ні»
-    const ACTION_STATE = {
-      done: "✓ Виконано",
-      failed: "Не вдалося",
+    const ACTION_BADGE = {
+      pending: "Чекає на «Так»",
+      running: "Виконую…",
+      done: "✓ Готово",
       declined: "Скасовано",
-      running: "Виконується…",
+      failed: "Помилка",
     };
-    function renderActionCard(message) {
-      const { preview, status } = message.action;
-      const card = el("div", `action-card ${status}`);
-      const kind = message.action.tool.split("_")[0];       // docs / sheets / slides
-      const head = el("div", "action-head");
-      head.innerHTML = ICONS[{ docs: "doc", sheets: "sheet", slides: "slides", gmail: "mail", calendar: "event", issue: "github", add: "github" }[kind]] || ICONS.doc;
-      head.appendChild(el("span", "", preview.title));
-      card.appendChild(head);
+    // іконка в плитці картки: для Google — документ / таблиця / презентація, інакше — іконка сервісу
+    const ACTION_TILES = {
+      docs: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
+      sheets: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/>',
+      slides: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4M8 21h8"/>',
+    };
+    const TOOL_SERVICE = { docs: "google", sheets: "google", slides: "google", gmail: "gmail", calendar: "calendar", issue: "github", add: "github" };
+    const expandedCards = new Set(); // картки, де натиснули «Показати повністю»
 
-      const fields = el("dl", "action-fields");
-      for (const [label, value] of preview.fields) {
-        fields.appendChild(el("dt", "", label));
-        fields.appendChild(el("dd", "", value));
+    function fieldList(preview) {
+      const dl = el("dl", "ac-fields");
+      const add = (label, value) => {
+        dl.append(el("dt", "", label));
+        const dd = el("dd");
+        if (value instanceof Node) dd.append(value);
+        else dd.textContent = value;
+        dl.append(dd);
+      };
+      for (const [label, value] of preview.fields || []) {
+        add(label, (preview.code_fields || []).includes(label) ? el("code", "", value) : String(value));
       }
-      card.appendChild(fields);
-      if (preview.text) card.appendChild(el("pre", "action-text", preview.text));
-      if (preview.rows && preview.rows.length) {
-        const table = el("table", "action-rows");
-        for (const row of preview.rows) {
+      if (preview.labels?.length) {
+        const chips = el("div", "ac-labels");
+        chips.append(...preview.labels.map((label) => el("span", "ac-label", label)));
+        add("Мітки", chips);
+      }
+      if (preview.change) {
+        const change = el("span", "ac-change");
+        change.append(el("span", "", "→"), el("b", "", preview.change.to));
+        add(preview.change.label, change);
+      }
+      return dl;
+    }
+
+    // попередній перегляд: таблиця, список слайдів, лист, Markdown (GitHub) або просто текст
+    function actionPreview(preview) {
+      const table = preview.table || (preview.rows?.length ? { rows: preview.rows } : null); // rows — старий формат
+      if (table) {
+        const box = el("div");
+        const t = el("table");
+        if (table.header) {
           const tr = el("tr");
-          for (const cell of row) tr.appendChild(el("td", "", cell));
-          table.appendChild(tr);
+          for (const cell of table.header) tr.append(el("th", "", cell));
+          t.append(el("thead"));
+          t.firstChild.append(tr);
         }
-        card.appendChild(table);
+        const tbody = el("tbody");
+        for (const row of table.rows) {
+          const tr = el("tr");
+          for (const cell of row) tr.append(el("td", "", cell));
+          tbody.append(tr);
+        }
+        t.append(tbody);
+        box.append(t);
+        const hidden = Math.max(0, table.rows.length - 3);
+        restNote(box, hidden + (table.more || 0), table.more, "рядок", "рядки", "рядків");
+        box.dataset.extra = hidden;
+        return box;
+      }
+      if (preview.slides) {
+        const list = el("div", "ac-slides");
+        preview.slides.items.forEach((title, i) => {
+          const row = el("div", "ac-slide");
+          row.append(el("span", "ac-thumb", String(i + 1)), el("span", "", title));
+          list.append(row);
+        });
+        const hidden = Math.max(0, preview.slides.items.length - 4);
+        restNote(list, hidden + (preview.slides.more || 0), preview.slides.more, "слайд", "слайди", "слайдів");
+        list.dataset.extra = hidden;
+        return list;
+      }
+      if (!preview.text) return null;
+      if (preview.markdown) return renderMarkdown(preview.text);
+      return el("p", "plain", preview.text);
+    }
+
+    // «+ ще 11 рядків» під згорнутим списком; розгорнутим — лише те, що не передали в картку
+    function restNote(box, collapsed, full, one, few, many) {
+      const note = (n, cls) => n && box.append(el("div", `ac-rest ${cls}`, `+ ще ${n} ${plural(n, one, few, many)}`));
+      note(collapsed, "collapsed");
+      note(full, "full");
+    }
+
+    // 1 рядок, 2 рядки, 5 рядків
+    function plural(n, one, few, many) {
+      if (n % 10 === 1 && n % 100 !== 11) return one;
+      if (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) return few;
+      return many;
+    }
+
+    function actionButton(text, primary = false) {
+      const button = el("button", primary ? "ac-btn primary" : "ac-btn", text);
+      button.type = "button";
+      return button;
+    }
+
+    function actionFooter(message) {
+      const { preview, status, result } = message.action;
+      const foot = el("div", "ac-foot");
+      if (status === "pending" || status === "running") {
+        const yes = actionButton(preview.approve || "Так, виконати", true);
+        const no = actionButton("Ні");
+        if (status === "running") {
+          yes.disabled = no.disabled = true;
+          yes.innerHTML = '<span class="spinner" aria-hidden="true"></span>';
+          yes.append("Виконую…");
+        } else {
+          yes.addEventListener("click", () => answerAction(message, true));
+          no.addEventListener("click", () => answerAction(message, false));
+        }
+        foot.append(yes, no);
+      } else if (status === "done") {
+        const done = el("span", "ac-done");
+        done.innerHTML = ICONS.done;
+        done.append(preview.done || "Виконано");
+        foot.append(done, el("span", "spacer"));
+        const link = result?.link || (String(result?.url || "").startsWith("https://") ? result.url : "");
+        if (link) {
+          const open = el("a", "ac-btn", preview.open || "Відкрити");
+          open.href = link;
+          open.target = "_blank";
+          open.rel = "noopener noreferrer";
+          open.insertAdjacentHTML("beforeend", ICONS.external);
+          foot.append(open);
+        }
+      } else if (status === "declined") {
+        // result.declined — натиснули «Ні»; без нього — написали нове повідомлення, не відповівши
+        foot.append(el("span", "ac-declined", result?.declined
+          ? "Ти відповіла «Ні» — нічого не змінено"
+          : "Скасовано: ти написала нове повідомлення — нічого не змінено"));
+      } else if (status === "failed") {
+        const error = el("span", "ac-error");
+        error.innerHTML = ICONS.warn;
+        error.append(el("span", "", result?.error || "Не вдалося виконати дію"));
+        const retry = actionButton("Спробувати ще");
+        retry.addEventListener("click", () => answerAction(message, true));
+        foot.append(error, retry);
+      }
+      return foot;
+    }
+
+    function renderActionCard(message) {
+      const { preview, status, tool } = message.action;
+      const kind = tool.split("_")[0];
+      const service = preview.service || TOOL_SERVICE[kind] || "google";
+      const card = el("article", `action-card ${status}`);
+      card.setAttribute("aria-label", preview.subtitle || preview.title);
+
+      const head = el("div", "ac-head");
+      const tile = el("span", "svc-tile");
+      tile.innerHTML = SVG(ACTION_TILES[kind] || SERVICE_ICONS[service] || SERVICE_ICONS.google, 18);
+      const titles = el("div", "ac-titles");
+      if (preview.subtitle) titles.append(el("span", "ac-sub", preview.subtitle));
+      titles.append(el("b", "ac-heading", preview.heading || preview.title));
+      head.append(tile, titles, el("span", `ac-badge ${status}`, ACTION_BADGE[status] || status));
+      card.append(head);
+
+      const fields = fieldList(preview);
+      if (preview.event) {
+        // подія: блок дати «ГРУД / 28 / понеділок», поруч час і місце
+        const row = el("div", "ac-event");
+        const date = el("div", "ac-date");
+        date.append(el("span", "m", preview.event.month), el("span", "d", preview.event.day), el("span", "w", preview.event.weekday));
+        row.append(date, fields);
+        card.append(row);
+      } else if (fields.children.length) {
+        card.append(fields);
       }
 
-      if (status === "pending") {
-        const buttons = el("div", "action-buttons");
-        const yes = el("button", "action-yes", "Так, виконати");
-        const no = el("button", "action-no", "Ні");
-        yes.type = no.type = "button";
-        yes.addEventListener("click", () => answerAction(message, true));
-        no.addEventListener("click", () => answerAction(message, false));
-        buttons.append(yes, no);
-        card.appendChild(buttons);
-      } else {
-        card.appendChild(el("div", `action-state ${status}`, ACTION_STATE[status] || status));
+      const content = actionPreview(preview);
+      if (content) {
+        const wrap = el("div", "ac-preview-wrap");
+        const isList = content.dataset.extra !== undefined; // таблиця або слайди
+        const box = el("div", "ac-preview" + (preview.letter ? " letter" : "") + (isList ? " list" : ""));
+        box.append(content);
+        wrap.append(box);
+        const key = message.id;
+        const expanded = expandedCards.has(key);
+        box.classList.toggle("expanded", expanded);
+        const more = el("button", "ac-expand", expanded ? "Згорнути" : "Показати повністю");
+        more.type = "button";
+        more.setAttribute("aria-expanded", String(expanded));
+        more.addEventListener("click", () => {
+          const open = box.classList.toggle("expanded");
+          if (open) expandedCards.add(key);
+          else expandedCards.delete(key);
+          more.textContent = open ? "Згорнути" : "Показати повністю";
+          more.setAttribute("aria-expanded", String(open));
+        });
+        if (isList) {
+          if (Number(content.dataset.extra) > 0) wrap.append(more);
+        } else {
+          // текст: кнопка — лише якщо він справді не вміщається (вимірюємо згорнутим)
+          requestAnimationFrame(() => {
+            if (!box.isConnected) return;
+            box.classList.remove("expanded");
+            const clipped = box.scrollHeight > box.clientHeight + 2;
+            box.classList.toggle("expanded", expanded);
+            if (clipped) wrap.append(more);
+          });
+        }
+        card.append(wrap);
       }
+      if (preview.note) {
+        const note = el("div", "ac-note");
+        note.innerHTML = ICONS.lock;
+        note.append(preview.note);
+        card.append(note);
+      }
+      card.append(actionFooter(message));
       return card;
     }
 
@@ -1287,7 +1785,7 @@
       setStatus("");
       try {
         const data = await api("POST", `/chats/${chatId}/actions/${message.id}`,
-          { approve, use_knowledge: useKnowledge, use_web: useWeb });
+          { approve, use_knowledge: useKnowledge, use_web: useWeb, services: activeServices() });
         if (chatId === currentChatId) {
           Object.assign(message, data.action_message);
           messages.push(data.message);
@@ -1312,34 +1810,53 @@
         if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error(); // ніяких javascript:
         host = url.hostname.replace(/^www\./, "");
       } catch {
-        return el("span", "source-chip", source.title);
+        return fillChip(el("span", "source-chip"), ICONS.globe, source.title);
       }
       const chip = el("a", "source-chip");
       chip.href = source.url;
       chip.target = "_blank";
       chip.rel = "noopener noreferrer";
       chip.title = `${source.title} — ${source.url}`;
-      if (source.type === "google") {
-        // файл Google: іконка документа / таблиці / презентації і назва файлу
-        chip.innerHTML = ICONS[source.kind] || ICONS.doc;
-        chip.appendChild(el("span", "", source.title));
-      } else {
-        chip.innerHTML = ICONS.globe;
-        chip.appendChild(el("span", "", host));
+      if (source.kind === "github" && host === "github.com") {
+        // github.com/власник/репозиторій/issues/1 → «власник/репозиторій · issue #1»
+        const [owner, repo, type, number] = new URL(source.url).pathname.split("/").filter(Boolean);
+        const meta = number && type === "issues" ? `issue #${number}` : number && type === "pull" ? `PR #${number}` : "";
+        return fillChip(chip, ICONS.github, repo ? `${owner}/${repo}` : source.title, meta);
       }
-      return chip;
+      if (source.type === "google") {
+        // файл, лист чи подія Google: іконка за типом і назва; у події ще й дата
+        return fillChip(chip, ICONS[source.kind] || ICONS.doc, source.title,
+          source.kind === "event" && source.date ? shortDate(source.date) : "");
+      }
+      return fillChip(chip, ICONS.globe, host);
     }
 
+    const SERVICE_TYPING = {
+      google: "Шукаю в Google Drive…",
+      gmail: "Шукаю в Gmail…",
+      calendar: "Дивлюся календар…",
+      github: "Шукаю в GitHub…",
+    };
     function renderTyping() {
       const article = botShell("bot typing");
       const pill = el("div", "typing-pill");
       pill.innerHTML = '<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>';
+      pill.setAttribute("role", "status");
       const inFiles = useKnowledge && documents.length > 0;
+      const services = activeServices().filter((id) => servicesStatus[id].state === "ok");
+      if (services.length === 1 && !inFiles && !useWeb && SERVICE_TYPING[services[0]]) {
+        // «Шукаю в Gmail…» з іконкою сервісу, крапки — в кінці
+        const dots = pill.firstChild;
+        pill.innerHTML = serviceIcon(services[0], 16);
+        pill.append(SERVICE_TYPING[services[0]], dots);
+        article.appendChild(pill);
+        return article;
+      }
       const places = [];
       if (inFiles) places.push("базі знань");
       if (useWeb) places.push("інтернеті");
-      if (useGoogle && googleStatus.connected) places.push("Google");
-      // «Шукаю в базі знань, інтернеті та Google…»
+      for (const id of services) places.push(servicesStatus[id].label);
+      // «Шукаю в базі знань, інтернеті та Gmail…»
       const text = places.length
         ? `Шукаю в ${places.length > 1 ? places.slice(0, -1).join(", ") + " та " + places.at(-1) : places[0]}…`
         : "Думаю…";
@@ -1360,14 +1877,27 @@
       );
       const grid = el("div", "suggestions");
       for (const s of SUGGESTIONS) {
-        const btn = el("button", "suggestion");
+        const service = servicesStatus[s.service];
+        const off = service && !service.connected; // стан ще не завантажився — показуємо як звичайну
+        const btn = el("button", off ? "suggestion off" : "suggestion");
         btn.type = "button";
         const icon = el("span", "suggestion-icon");
-        icon.innerHTML = ICONS[s.icon];
+        icon.innerHTML = serviceIcon(s.service, 19);
         const text = el("span", "suggestion-text");
-        text.append(el("b", "", s.title), el("span", "", s.hint));
+        const hint = el("span", "", off ? `${service.label} не підключено · ` : s.hint);
+        if (off) hint.append(el("em", "", "Підключити"));
+        text.append(el("b", "", s.title), hint);
         btn.append(icon, text);
-        btn.addEventListener("click", () => prefill(s.prompt));
+        btn.addEventListener("click", () => {
+          if (off) return openConnections(s.service);
+          if (!enabledServices.has(s.service)) {
+            enabledServices.add(s.service);
+            saveServices();
+            renderServicesButton();
+            setStatus(`Увімкнула ${service?.label || "сервіс"} у «Сервісах»`);
+          }
+          prefill(s.prompt);
+        });
         grid.appendChild(btn);
       }
       box.append(hero, grid);
@@ -1396,7 +1926,25 @@
     }
 
     // шапка: назва чату, скільки файлів у його базі знань, лічильник на вкладці
+    // телефон: «1 картка чекає на «Так»» або «Сервіси: 2 увімкнено» замість рядка про базу знань
+    function renderMobileSubtitle() {
+      const mobile = $("chat-subtitle-mobile");
+      const waiting = messages.filter((m) => m.action?.status === "pending").length;
+      const services = activeServices().length;
+      mobile.textContent = waiting
+        ? `${waiting} ${plural(waiting, "картка чекає", "картки чекають", "карток чекають")} на «Так»`
+        : services ? `Сервіси: ${services} увімкнено` : "";
+      mobile.classList.toggle("waiting", waiting > 0);
+      mobile.closest(".heading").classList.toggle("has-mobile", currentView !== "connections" && !!mobile.textContent);
+    }
+
     function renderHeader() {
+      if (currentView === "connections") {
+        $("chat-subtitle-mobile").closest(".heading").classList.remove("has-mobile");
+        chatTitleEl.textContent = "Підключення";
+        chatSubtitleEl.textContent = "Сервіси, до яких NUYRA може звертатися в чатах";
+        return;
+      }
       const chat = currentChat();
       if (!renaming) chatTitleEl.textContent = chat ? chat.title : "";
       const count = documents.length;
@@ -1404,6 +1952,7 @@
         ? "База знань недоступна"
         : count ? `${count} ${filesWord(count)} в базі знань цього чату` : "База знань чату поки порожня";
       document.querySelectorAll(".kb-badge").forEach((b) => (b.textContent = count || ""));
+      renderMobileSubtitle();
       $("kb-banner-text").textContent =
         `Файли звідси бачить тільки чат «${chat ? chat.title : ""}». В іншому чаті — інші файли, вони не змішуються.`;
     }
@@ -1428,7 +1977,7 @@
       renderThread();
       setStatus("");
       try {
-        const newAnswer = await api("POST", `/chats/${chatId}/regenerate`, { use_knowledge: useKnowledge, use_web: useWeb, use_google: useGoogle });
+        const newAnswer = await api("POST", `/chats/${chatId}/regenerate`, { use_knowledge: useKnowledge, use_web: useWeb, services: activeServices() });
         if (chatId === currentChatId) messages.push(newAnswer);
       } catch (err) {
         if (chatId === currentChatId) {
@@ -1603,7 +2152,7 @@
       renderThread();
 
       try {
-        const data = await api("POST", `/chats/${chatId}/messages`, { message: text, use_knowledge: useKnowledge, use_web: useWeb, use_google: useGoogle });
+        const data = await api("POST", `/chats/${chatId}/messages`, { message: text, use_knowledge: useKnowledge, use_web: useWeb, services: activeServices() });
         const chat = chats.find((c) => c.id === chatId);
         if (chat) chat.title = data.title; // назва могла змінитись після першого повідомлення
         if (chatId === currentChatId) {
@@ -1669,34 +2218,263 @@
       renderWebToggle();
     });
 
-    // перемикач «Google»: NUYRA може шукати й читати твої Docs, Sheets і Slides (через MCP-сервер)
-    function renderGoogleToggle() {
-      const on = useGoogle && googleStatus.connected;
-      googleToggle.setAttribute("aria-pressed", String(on));
-      googleToggle.classList.toggle("unavailable", !googleStatus.connected);
-      googleToggle.title = !googleStatus.connected
-        ? `Google не підключено: ${googleStatus.reason}`
-        : on ? "Google підключено: NUYRA читає твої Docs, Sheets і Slides — натисни, щоб вимкнути"
-        : "Google підключено, але вимкнено — натисни, щоб увімкнути";
+    // ---------- 🔌 меню «Сервіси» (MCP) ----------
+    // увімкнені й підключені сервіси — їх надсилаємо з кожним запитом
+    function activeServices() {
+      return [...enabledServices].filter((id) => servicesStatus[id]?.connected);
     }
-    googleToggle.addEventListener("click", () => {
-      if (!googleStatus.connected) {
-        setStatus(`Google не підключено: ${googleStatus.reason}`, true);
+    function saveServices() {
+      localStorage.setItem("services", JSON.stringify([...enabledServices]));
+    }
+
+    // пігулка в полі вводу: «Сервіси» + міні-іконки увімкнених
+    function renderServicesButton() {
+      const on = activeServices().filter((id) => servicesStatus[id].state === "ok");
+      const minis = servicesBtn.querySelector(".svc-minis");
+      minis.replaceChildren(...on.map((id) => {
+        const mini = el("span", "svc-mini");
+        mini.innerHTML = serviceIcon(id, 13);
+        return mini;
+      }));
+      servicesBtn.classList.toggle("has-on", on.length > 0);
+      servicesBtn.setAttribute("aria-label", `Сервіси, увімкнено ${on.length}`);
+      servicesBtn.title = on.length
+        ? "Увімкнено: " + on.map((id) => servicesStatus[id].label).join(", ")
+        : "Підключи Google Drive, Gmail, Calendar чи GitHub";
+    }
+
+    // рядок сервісу: перемикач, «Як підключити» або «Ще раз»
+    function serviceRow(id, service) {
+      const row = el("div", "svc-row");
+      const tile = el("span", "svc-tile");
+      tile.innerHTML = serviceIcon(id);
+      const text = el("div", "svc-text");
+      text.append(el("b", "", service.label));
+      const note = el("span");
+      text.append(note);
+      row.append(tile, text);
+
+      if (!service.connected) {
+        // не підключено: інструкція — на сторінці «Підключення»
+        row.classList.add("off");
+        note.textContent = service.state === "relogin" ? "Потрібен повторний вхід" : "Потрібен вхід";
+        const link = el("button", "svc-link", "Як підключити");
+        link.type = "button";
+        link.addEventListener("click", () => openConnections(id));
+        row.append(link);
+      } else if (service.state === "down") {
+        // сервер не відповів — можна перевірити ще раз
+        row.classList.add("off", "down");
+        note.innerHTML = ICONS.warn;
+        note.append("Сервер не відповідає");
+        const retry = el("button", "svc-link", "Ще раз");
+        retry.type = "button";
+        retry.addEventListener("click", () => checkService(id, retry));
+        row.append(retry);
+      } else {
+        note.textContent = service.description || "";
+        const on = enabledServices.has(id);
+        const sw = el("button", "switch");
+        sw.type = "button";
+        sw.setAttribute("role", "switch");
+        sw.setAttribute("aria-checked", String(on));
+        sw.setAttribute("aria-label", service.label);
+        sw.innerHTML = '<span class="track"><span class="knob"></span></span>';
+        sw.addEventListener("click", () => {
+          if (enabledServices.has(id)) enabledServices.delete(id);
+          else enabledServices.add(id);
+          saveServices();
+          renderServices();
+          servicesList.querySelector(`[data-service="${id}"] .switch`)?.focus();
+        });
+        row.append(sw);
+      }
+      const wrap = el("div");
+      wrap.dataset.service = id;
+      wrap.append(row);
+      return wrap;
+    }
+
+    function renderServicesMenu() {
+      const entries = Object.entries(servicesStatus);
+      if (servicesError || !entries.length) {
+        servicesList.replaceChildren(el("p", "svc-empty", servicesError || "Сервісів ще немає в mcp_servers.json"));
         return;
       }
-      useGoogle = !useGoogle;
-      localStorage.setItem("useGoogle", useGoogle);
-      renderGoogleToggle();
-      setStatus(useGoogle ? "Google підключено — можна питати про свої документи, таблиці й презентації" : "Google вимкнено");
-    });
-    async function loadGoogleStatus() {
-      try {
-        googleStatus = await api("GET", "/google/status");
-      } catch {
-        googleStatus = { connected: false, reason: "сервер не відповів" };
-      }
-      renderGoogleToggle();
+      servicesList.replaceChildren(...entries.map(([id, service]) => serviceRow(id, service)));
     }
+
+    function renderServices() {
+      renderServicesButton();
+      renderMobileSubtitle();
+      if (!servicesMenu.hidden) renderServicesMenu();
+      if (currentView === "connections") renderConnections();
+      if (currentView === "chat" && currentChatId && !messages.length && !busy) renderThread();
+    }
+
+    async function loadServicesStatus() {
+      try {
+        servicesStatus = await api("GET", "/mcp/status");
+        servicesError = "";
+      } catch {
+        servicesError = "Не вдалося перевірити сервіси — сервер не відповів";
+      }
+      renderServices();
+    }
+
+    // «Ще раз»: сервер заново підключається до MCP-сервера
+    async function checkService(id, button) {
+      button.disabled = true;
+      button.textContent = "Перевіряю…";
+      try {
+        servicesStatus[id] = await api("POST", `/mcp/${id}/check`);
+        lastChecked = id;
+      } catch (err) {
+        setStatus(err.message, true);
+      }
+      renderServices();
+      // фокус лишаємо на кнопці перевірки (картку перемалювали)
+      document.querySelector(`#conn-${id} .conn-check`)?.focus();
+    }
+
+    function toggleServices(open = servicesMenu.hidden) {
+      servicesMenu.hidden = !open;
+      servicesBackdrop.hidden = !open;
+      servicesBtn.setAttribute("aria-expanded", String(open));
+      if (open) {
+        renderServicesMenu();
+        servicesList.querySelector("button")?.focus();
+        loadServicesStatus(); // стан міг змінитися (напр., увійшла в Google)
+      }
+    }
+    // ---------- 🔌 сторінка «Підключення» ----------
+    const CONN_STATUS = { ok: "Підключено", login: "Потрібен вхід", relogin: "Потрібен повторний вхід", down: "Недоступний" };
+
+    async function openConnections(focusId = null) {
+      toggleServices(false);
+      document.body.classList.remove("sidebar-open");
+      openConnectHelp = focusId && servicesStatus[focusId] && !servicesStatus[focusId].connected ? focusId : null;
+      lastChecked = null;
+      showView("connections");
+      $("connections-scroll").scrollTop = 0;
+      await loadServicesStatus(); // свіжий стан — картки перемалюються
+      if (focusId && currentView === "connections") {
+        const card = $(`conn-${focusId}`);
+        card?.scrollIntoView({ block: "nearest" });
+        card?.querySelector(".conn-steps, button")?.focus();
+      }
+    }
+
+    // крок інструкції: команду чи рядок для .env (після «: ») виділяємо як код
+    function connectStep(text) {
+      const li = el("li");
+      const match = text.match(/^(.*?:\s)((?:python |GITHUB_TOKEN=).*)$/);
+      if (match) li.append(match[1], el("code", "", match[2]));
+      else li.textContent = text;
+      return li;
+    }
+
+    function connectionCard(id, service) {
+      const state = service.state || (service.connected ? "ok" : "login");
+      const card = el("article", "conn-card");
+      card.id = `conn-${id}`;
+      card.setAttribute("aria-label", service.label);
+      card.classList.toggle("focused", openConnectHelp === id);
+
+      const head = el("div", "conn-head");
+      const tile = el("span", state === "ok" ? "svc-tile" : "svc-tile off");
+      tile.innerHTML = serviceIcon(id, 24);
+      const titles = el("div");
+      const badge = el("span", `conn-status ${state}`);
+      if (state === "relogin" || state === "down") badge.innerHTML = ICONS.warn;
+      badge.append(CONN_STATUS[state] || state);
+      titles.append(el("b", "", service.label), badge);
+      head.append(tile, titles);
+      card.append(head);
+
+      // що вміє (✓) і чого навмисно НЕ робить (✕)
+      const list = el("ul", "conn-list");
+      for (const [items, cls, icon] of [[service.can, "", ICONS.yes], [service.cannot, "no", ICONS.no]]) {
+        for (const text of items || []) {
+          const li = el("li", cls);
+          li.innerHTML = icon;
+          li.append(text);
+          list.append(li);
+        }
+      }
+      if (list.children.length) card.append(list);
+
+      // інструкція «як підключити» — розгортається кнопкою «Підключити» / «Увійти ще раз»
+      if (!service.connected && openConnectHelp === id && service.connect?.length) {
+        const steps = el("ol", "conn-steps");
+        steps.tabIndex = -1;
+        steps.setAttribute("aria-label", `Як підключити ${service.label}`);
+        steps.append(...service.connect.map(connectStep));
+        card.append(steps);
+      }
+
+      const foot = el("div", "conn-foot");
+      const note = el("span");
+      if (lastChecked === id) note.textContent = state === "ok" ? "Перевірила щойно — усе працює" : state === "down"
+        ? "Сервер досі не відповідає. Спробуй ще раз за хвилину." : "Перевірила щойно — підключення ще немає";
+      else note.textContent = {
+        ok: service.account || "Працює",
+        login: "Ще не підключено",
+        relogin: "Потрібні нові дозволи — увійди в Google ще раз",
+        down: "Сервер не відповідає. Перевір ще раз за хвилину.",
+      }[state] || "";
+      foot.append(note);
+      if (!service.connected) {
+        const helpOpen = openConnectHelp === id;
+        const connect = actionButton(state === "relogin" ? "Увійти ще раз" : "Підключити", !helpOpen);
+        connect.setAttribute("aria-expanded", String(helpOpen));
+        if (helpOpen) connect.textContent = "Сховати інструкцію";
+        connect.addEventListener("click", () => {
+          openConnectHelp = helpOpen ? null : id;
+          renderConnections();
+          $(`conn-${id}`)?.querySelector(helpOpen ? ".conn-foot button" : ".conn-steps")?.focus();
+        });
+        foot.append(connect);
+      }
+      if (service.connected || openConnectHelp === id) {
+        const check = actionButton("Перевірити зараз", !service.connected);
+        check.classList.add("conn-check");
+        check.addEventListener("click", () => checkService(id, check));
+        foot.append(check);
+      }
+      card.append(foot);
+      return card;
+    }
+
+    function renderConnections() {
+      const list = $("connections-list");
+      const entries = Object.entries(servicesStatus);
+      if (servicesError || !entries.length) {
+        list.replaceChildren(el("p", "svc-empty", servicesError || "Сервісів ще немає в mcp_servers.json"));
+        return;
+      }
+      list.replaceChildren(...entries.map(([id, service]) => connectionCard(id, service)));
+    }
+
+    $("services-manage").addEventListener("click", () => openConnections());
+    $("connections-btn").addEventListener("click", () => openConnections());
+
+    servicesBtn.addEventListener("click", () => toggleServices());
+    servicesBackdrop.addEventListener("click", () => toggleServices(false));
+    servicesMenu.querySelector(".svc-close").addEventListener("click", () => {
+      toggleServices(false);
+      servicesBtn.focus();
+    });
+    servicesMenu.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        toggleServices(false);
+        servicesBtn.focus();
+      }
+    });
+    document.addEventListener("click", (e) => {
+      // клік поза меню закриває його (кнопки всередині перемальовуються — тому перевіряємо isConnected)
+      if (!servicesMenu.hidden && e.target.isConnected && !e.target.closest(".svc-wrap")) toggleServices(false);
+    });
 
     // ---------- 📚 база знань відкритого чату ----------
     const kbFileInput = $("kb-file");
@@ -2024,6 +2802,10 @@
       currentView = view;
       $("chat-view").hidden = view !== "chat";
       $("kb-view").hidden = view !== "kb";
+      $("connections-view").hidden = view !== "connections";
+      document.body.classList.toggle("connections-open", view === "connections");
+      renderHeader();
+      if (view === "connections") renderConnections();
       document.querySelectorAll(".tab-chat").forEach((t) => t.setAttribute("aria-selected", String(view === "chat")));
       document.querySelectorAll(".tab-kb").forEach((t) => t.setAttribute("aria-selected", String(view === "kb")));
       if (view === "kb") {
@@ -2099,8 +2881,8 @@
     async function init() {
       renderKbToggle();
       renderWebToggle();
-      renderGoogleToggle();
-      loadGoogleStatus(); // не чекаємо — чати завантажуються паралельно
+      renderServicesButton();
+      loadServicesStatus(); // не чекаємо — чати завантажуються паралельно
       hint();
       chats = await api("GET", "/chats");
       if (chats.length > 0) await selectChat(chats[0].id);

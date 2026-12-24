@@ -109,6 +109,7 @@ class MCPConnection:
         self._stop = None
         self._tools = None         # кеш: [Tool] з сервера
         self._instructions = None  # інструкції сервера для моделі (з initialize)
+        self.last_error = None     # чому сервер не запустився востаннє (для меню «Сервіси»)
         self._lock = threading.Lock()
 
     # ---------- фоновий потік із сеансом ----------
@@ -138,7 +139,9 @@ class MCPConnection:
         threading.Thread(target=thread, name=f"mcp-{self.name}", daemon=True).start()
         ready.wait(TIMEOUT)
         if self._client is None:
-            raise RuntimeError(f"MCP-сервер {self.name} не запустився: {root_cause(failure[0]) if failure else 'таймаут'}")
+            self.last_error = str(root_cause(failure[0])) if failure else "таймаут"
+            raise RuntimeError(f"MCP-сервер {self.name} не запустився: {self.last_error}")
+        self.last_error = None
 
     def _transport(self):
         if "url" in self.config:  # віддалений сервер
@@ -188,6 +191,9 @@ class MCPConnection:
             self._loop.call_soon_threadsafe(self._stop.set)
 
 
+PUBLIC_FIELDS = ("description", "can", "cannot", "account", "connect")
+
+
 class MCPService:
     """Сервіс з mcp_servers.json: назва для перемикача, умови підключення і (необов'язково)
     список інструментів, які з сервера беремо."""
@@ -199,21 +205,39 @@ class MCPService:
         self.connection = connection
 
     def status(self):
-        """Готовий, якщо є потрібні файли (токен входу), змінні в .env і дозволи в токені."""
+        """Готовий, якщо є потрібні файли (токен входу), змінні в .env і дозволи в токені.
+        state: ok — працює; login — потрібен вхід; relogin — повторний вхід; down — сервер не відповідає."""
         setup = self.config.get("setup")
         for name in self.config.get("requires_files", []):
             if not (ROOT / name).exists():
-                return {"connected": False, "reason": setup or f"Немає файлу {name}"}
+                return {"connected": False, "state": "login", "reason": setup or f"Немає файлу {name}"}
         for name in self.config.get("requires_env", []):
             if not os.environ.get(name):
-                return {"connected": False, "reason": setup or f"Додай {name} у .env"}
+                return {"connected": False, "state": "login", "reason": setup or f"Додай {name} у .env"}
         scopes = self.config.get("requires_scopes")
         if scopes:
             token = self.config.get("token_file", "google_token.json")
             granted = set(json.loads((ROOT / token).read_text(encoding="utf-8")).get("scopes", []))
             if not set(scopes) <= granted:
-                return {"connected": False, "reason": self.config.get("rescope", setup or "Потрібен повторний вхід")}
-        return {"connected": True}
+                return {"connected": False, "state": "relogin",
+                        "reason": self.config.get("rescope", setup or "Потрібен повторний вхід")}
+        if self.connection.last_error:
+            return {"connected": True, "state": "down", "reason": "Сервер не відповідає"}
+        return {"connected": True, "state": "ok"}
+
+    def public(self):
+        """Що показати в меню «Сервіси» і на сторінці «Підключення» (без секретів)."""
+        return {"label": self.label, **{key: self.config[key] for key in PUBLIC_FIELDS if key in self.config}}
+
+    def check(self):
+        """«Перевірити зараз»: пробуємо (пере)підключитися до сервера і повертаємо новий стан."""
+        if self.status()["state"] in ("ok", "down"):
+            self.connection._tools = None
+            try:
+                self.list_tools()
+            except Exception:
+                pass
+        return self.status()
 
     def list_tools(self):
         allowed = self.config.get("tools")  # лише ці інструменти (якщо список заданий)
@@ -255,7 +279,13 @@ class MCPRegistry:
 
     def status(self):
         """Стан кожного сервісу: {"google": {"label", "connected", "reason"?}, ...}"""
-        return {sid: {"label": s.label, **s.status()} for sid, s in self.services.items()}
+        return {sid: {**s.public(), **s.status()} for sid, s in self.services.items()}
+
+    def check(self, service_id):
+        service = self.services.get(service_id)
+        if service is None:
+            return None
+        return {**service.public(), **service.check()}
 
     def _ready(self, enabled):
         return [s for sid, s in self.services.items() if sid in enabled and s.status()["connected"]]

@@ -15,8 +15,12 @@ MCP (Model Context Protocol) — спільний стандарт, за яки�
 Запуск вручну (для MCP Inspector):  python -m mcp_google.server
 """
 
+import base64
+import html
 import re
 import uuid
+from datetime import datetime, timedelta, timezone
+from email.message import EmailMessage
 from typing import Literal
 
 from googleapiclient.discovery import build
@@ -24,13 +28,19 @@ from googleapiclient.errors import HttpError
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
-from mcp_google.auth import get_credentials
+from mcp_google.auth import CALENDAR_SCOPES, GMAIL_SCOPES, get_credentials, require
 
 mcp = MCPServer(
     "google-workspace",
     instructions=(
-        "Інструменти для Google Docs, Sheets, Slides і пошуку в Google Drive. "
-        "Читати можна будь-які файли користувача, змінювати — лише створені NUYRA."
+        "Сервіси Google користувача. Drive, Docs, Sheets, Slides: читати можна будь-які файли, "
+        "створювати — нові документи, таблиці й презентації, дописувати — лише у файли, створені "
+        "NUYRA; якщо назва файлу неточна, спершу знайди його через drive_search. "
+        "Gmail: шукати й читати листи (gmail_search, gmail_read) і створювати чернетки "
+        "(gmail_create_draft); надсилати листи не можна — чернетку користувач надсилає сам у Gmail. "
+        "Calendar: дивитися події (calendar_list_events) і створювати нові (calendar_create_event); "
+        "для відносних дат («завтра», «у п'ятницю») спершу дізнайся сьогоднішню дату. "
+        "Завжди давай посилання на файл, лист чи подію у форматі [назва](url)."
     ),
 )
 
@@ -289,6 +299,163 @@ def slides_add_slide(presentation: str, title: str, body: str = "") -> dict:
     api.batchUpdate(presentationId=pid, body={"requests": slide_requests(title, body)}).execute()
     pres = api.get(presentationId=pid, fields="title,slides.objectId").execute()
     return {"title": pres["title"], "url": doc_url("slides", pid), "slides": len(pres.get("slides", []))}
+
+
+# ---------- ✉️ Gmail ----------
+# Інструмента надсилання НЕМАЄ навмисно: NUYRA лише створює чернетку,
+# а надсилає користувач сам у Gmail.
+
+MAX_EMAIL = 8000  # стільки символів листа максимум віддаємо моделі
+
+
+def gmail():
+    require(GMAIL_SCOPES, "Gmail")
+    return service("gmail", "v1").users()
+
+
+def headers_of(message):
+    return {h["name"].lower(): h["value"] for h in message.get("payload", {}).get("headers", [])}
+
+
+def mail_url(thread_id):
+    return f"https://mail.google.com/mail/u/0/#all/{thread_id}"
+
+
+def email_text(payload):
+    """Текст листа: спершу text/plain, інакше text/html без тегів."""
+    plain, rich = [], []
+
+    def walk(part):
+        data = part.get("body", {}).get("data")
+        mime = part.get("mimeType", "")
+        if data and mime == "text/plain":
+            plain.append(base64.urlsafe_b64decode(data).decode("utf-8", "replace"))
+        elif data and mime == "text/html":
+            rich.append(base64.urlsafe_b64decode(data).decode("utf-8", "replace"))
+        for sub in part.get("parts", []):
+            walk(sub)
+
+    walk(payload)
+    if plain:
+        return "\n".join(plain)
+    text = re.sub(r"<(style|script)[^>]*>.*?</\1>", " ", "\n".join(rich), flags=re.S | re.I)
+    text = re.sub(r"<br\s*/?>|</p>|</div>", "\n", text, flags=re.I)
+    return html.unescape(re.sub(r"<[^>]+>", " ", text))
+
+
+@mcp.tool(annotations=READ)
+@google_call
+def gmail_search(query: str, limit: int = 10) -> dict:
+    """Шукає листи в Gmail користувача. query — запит у синтаксисі пошуку Gmail,
+    напр. "from:teacher@uni.edu", "subject:іспит", "is:unread newer_than:7d", "лабораторна".
+    Повертає відправника, тему, дату, короткий уривок і id кожного листа."""
+    users = gmail()
+    found = users.messages().list(userId="me", q=query, maxResults=max(1, min(limit, 20))).execute()
+    messages = []
+    for item in found.get("messages", []):
+        m = users.messages().get(userId="me", id=item["id"], format="metadata",
+                                 metadataHeaders=["From", "To", "Subject", "Date"]).execute()
+        h = headers_of(m)
+        messages.append({"id": m["id"], "from": h.get("from"), "subject": h.get("subject"),
+                         "date": h.get("date"), "snippet": html.unescape(m.get("snippet", "")),
+                         "url": mail_url(m["threadId"])})
+    return {"messages": messages}
+
+
+@mcp.tool(annotations=READ)
+@google_call
+def gmail_read(message_id: str) -> dict:
+    """Читає повний текст листа з Gmail за його id (id дає gmail_search)."""
+    m = gmail().messages().get(userId="me", id=message_id, format="full").execute()
+    h = headers_of(m)
+    text = re.sub(r"\n{3,}", "\n\n", email_text(m.get("payload", {}))).strip()
+    return {"title": h.get("subject") or "(без теми)", "from": h.get("from"), "to": h.get("to"),
+            "date": h.get("date"), "url": mail_url(m["threadId"]),
+            "text": text[:MAX_EMAIL], "truncated": len(text) > MAX_EMAIL}
+
+
+@mcp.tool(annotations=WRITE)
+@google_call
+def gmail_create_draft(to: str, subject: str, body: str, reply_to_message_id: str = "") -> dict:
+    """Створює ЧЕРНЕТКУ листа в Gmail (не надсилає — користувач надішле сам).
+    to — адреса отримувача; body — повний текст листа.
+    reply_to_message_id — id листа (з gmail_search), якщо це відповідь: чернетка буде в тій самій розмові."""
+    users = gmail()
+    email = EmailMessage()
+    email["To"], email["Subject"] = to, subject
+    email.set_content(body)
+    draft = {}
+    if reply_to_message_id:
+        original = users.messages().get(userId="me", id=reply_to_message_id, format="metadata",
+                                        metadataHeaders=["Message-ID", "Subject"]).execute()
+        message_header = headers_of(original).get("message-id")
+        if message_header:
+            email["In-Reply-To"] = email["References"] = message_header
+        draft["threadId"] = original["threadId"]
+    draft["raw"] = base64.urlsafe_b64encode(email.as_bytes()).decode()
+    created = users.drafts().create(userId="me", body={"message": draft}).execute()
+    return {"title": f"Чернетка: {subject}", "to": to,
+            "url": f"https://mail.google.com/mail/u/0/#drafts?compose={created['message']['id']}"}
+
+
+# ---------- 📅 Calendar ----------
+# Лише перегляд і створення подій: редагувати чи видаляти наявні NUYRA не може.
+
+def calendar():
+    require(CALENDAR_SCOPES, "Google Calendar")
+    return service("calendar", "v3").events()
+
+
+def calendar_timezone(events):
+    """Часовий пояс календаря користувача (напр. Europe/Kyiv) — з відповіді events.list."""
+    return events.list(calendarId="primary", maxResults=1).execute().get("timeZone", "UTC")
+
+
+def event_brief(e):
+    start, end = e.get("start", {}), e.get("end", {})
+    return {"title": e.get("summary", "(без назви)"),
+            "start": start.get("dateTime") or start.get("date"),
+            "end": end.get("dateTime") or end.get("date"),
+            "location": e.get("location"), "url": e.get("htmlLink")}
+
+
+@mcp.tool(annotations=READ)
+@google_call
+def calendar_list_events(days_ahead: int = 7, days_back: int = 0, query: str = "") -> dict:
+    """Події з основного Google Calendar користувача: від days_back днів тому до days_ahead днів уперед
+    (від зараз). query — необов'язковий пошук за текстом, напр. "іспит"."""
+    now = datetime.now(timezone.utc)
+    params = {"calendarId": "primary", "singleEvents": True, "orderBy": "startTime", "maxResults": 50,
+              "timeMin": (now - timedelta(days=max(0, days_back))).isoformat(),
+              "timeMax": (now + timedelta(days=max(0, min(days_ahead, 366)))).isoformat()}
+    if query:
+        params["q"] = query
+    result = calendar().list(**params).execute()
+    return {"timezone": result.get("timeZone"), "events": [event_brief(e) for e in result.get("items", [])]}
+
+
+@mcp.tool(annotations=WRITE)
+@google_call
+def calendar_create_event(title: str, start: str, end: str = "", description: str = "",
+                          location: str = "", all_day: bool = False) -> dict:
+    """Створює подію в основному Google Calendar користувача.
+    start — дата й час початку у форматі "2026-12-25T10:00" (час користувача) або "2026-12-25", якщо all_day.
+    end — кінець у тому ж форматі; порожній — через 1 годину (або той самий день, якщо all_day)."""
+    events = calendar()
+    if all_day:
+        day = datetime.fromisoformat(start[:10]).date()
+        last = datetime.fromisoformat(end[:10]).date() if end else day
+        body = {"start": {"date": day.isoformat()},
+                "end": {"date": (last + timedelta(days=1)).isoformat()}}  # у Google кінець — наступний день
+    else:
+        tz = calendar_timezone(events)
+        begin = datetime.fromisoformat(start).replace(tzinfo=None)
+        finish = datetime.fromisoformat(end).replace(tzinfo=None) if end else begin + timedelta(hours=1)
+        body = {"start": {"dateTime": begin.isoformat(), "timeZone": tz},
+                "end": {"dateTime": finish.isoformat(), "timeZone": tz}}
+    body.update({"summary": title, "description": description, "location": location})
+    created = events.insert(calendarId="primary", body=body).execute()
+    return event_brief(created)
 
 
 if __name__ == "__main__":

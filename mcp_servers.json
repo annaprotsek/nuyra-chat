@@ -1,0 +1,129 @@
+{
+  "servers": {
+    "google": {
+      "label": "Google Drive",
+      "command": "python",
+      "args": [
+        "-m",
+        "mcp_google.server"
+      ],
+      "tools": [
+        "drive_search",
+        "docs_read",
+        "docs_create",
+        "docs_append_text",
+        "sheets_read",
+        "sheets_create",
+        "sheets_append_rows",
+        "slides_read",
+        "slides_create",
+        "slides_add_slide"
+      ],
+      "requires_files": [
+        "google_credentials.json",
+        "google_token.json"
+      ],
+      "setup": "Потрібен вхід: python -m mcp_google.auth"
+    },
+    "gmail": {
+      "label": "Gmail",
+      "command": "python",
+      "args": [
+        "-m",
+        "mcp_google.server"
+      ],
+      "tools": [
+        "gmail_search",
+        "gmail_read",
+        "gmail_create_draft"
+      ],
+      "requires_files": [
+        "google_credentials.json",
+        "google_token.json"
+      ],
+      "requires_scopes": [
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/gmail.compose"
+      ],
+      "setup": "Потрібен вхід: python -m mcp_google.auth",
+      "rescope": "Потрібен повторний вхід у Google з доступом до Gmail: python -m mcp_google.auth"
+    },
+    "calendar": {
+      "label": "Google Calendar",
+      "command": "python",
+      "args": [
+        "-m",
+        "mcp_google.server"
+      ],
+      "tools": [
+        "calendar_list_events",
+        "calendar_create_event"
+      ],
+      "requires_files": [
+        "google_credentials.json",
+        "google_token.json"
+      ],
+      "requires_scopes": [
+        "https://www.googleapis.com/auth/calendar.events"
+      ],
+      "setup": "Потрібен вхід: python -m mcp_google.auth",
+      "rescope": "Потрібен повторний вхід у Google з доступом до Calendar: python -m mcp_google.auth"
+    },
+    "github": {
+      "label": "GitHub",
+      "url": "https://api.githubcopilot.com/mcp/",
+      "headers": {
+        "Authorization": "Bearer ${GITHUB_TOKEN}",
+        "X-MCP-Toolsets": "context,repos,issues,pull_requests"
+      },
+      "requires_env": [
+        "GITHUB_TOKEN"
+      ],
+      "setup": "Додай GITHUB_TOKEN у .env (fine-grained token з GitHub)",
+      "tools": [
+        "get_me",
+        "search_repositories",
+        "get_file_contents",
+        "list_commits",
+        "list_issues",
+        "issue_read",
+        "list_pull_requests",
+        "pull_request_read",
+        "issue_write",
+        "add_issue_comment"
+      ],
+      "note": "Лише читання + створення issue і коментаря (через «Так / Ні»). Зміну файлів, гілок, злиття PR і видалення навмисно не підключено.",
+      "params": {
+        "search_repositories": [
+          "perPage"
+        ],
+        "get_file_contents": [
+          "path",
+          "ref"
+        ],
+        "list_commits": [
+          "sha",
+          "perPage"
+        ],
+        "list_issues": [
+          "state",
+          "perPage"
+        ],
+        "list_pull_requests": [
+          "state",
+          "perPage"
+        ],
+        "issue_write": [
+          "title",
+          "body",
+          "issue_number",
+          "state",
+          "labels"
+        ],
+        "add_issue_comment": [
+          "body"
+        ]
+      }
+    }
+  }
+}

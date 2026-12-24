@@ -972,6 +972,9 @@
       doc: SVG('<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>', 14, 2),
       sheet: SVG('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/>', 14, 2),
       slides: SVG('<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4M8 21h8"/>', 14, 2),
+      mail: SVG('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>', 14, 2),
+      github: SVG('<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 8.5v7M18 10.5c0 4-6 3-11 5.5"/>', 14, 2),
+      event: SVG('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', 14, 2),
       clip: SVG('<path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/>', 13, 2.2),
       list: SVG('<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>', 19),
       bulb: SVG('<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.9V16h5v-.2c0-.8.4-1.5 1-1.9A6 6 0 0 0 12 3z"/>', 19),
@@ -1237,7 +1240,7 @@
       const card = el("div", `action-card ${status}`);
       const kind = message.action.tool.split("_")[0];       // docs / sheets / slides
       const head = el("div", "action-head");
-      head.innerHTML = ICONS[{ docs: "doc", sheets: "sheet", slides: "slides" }[kind]] || ICONS.doc;
+      head.innerHTML = ICONS[{ docs: "doc", sheets: "sheet", slides: "slides", gmail: "mail", calendar: "event", issue: "github", add: "github" }[kind]] || ICONS.doc;
       head.appendChild(el("span", "", preview.title));
       card.appendChild(head);
 

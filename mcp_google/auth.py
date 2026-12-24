@@ -12,6 +12,7 @@
 Увійти (відкриє браузер):  python -m mcp_google.auth
 """
 
+import json
 from pathlib import Path
 
 from google.auth.exceptions import RefreshError
@@ -23,12 +24,24 @@ ROOT = Path(__file__).resolve().parent.parent
 CREDENTIALS_FILE = ROOT / "google_credentials.json"
 TOKEN_FILE = ROOT / "google_token.json"
 
-# Рівень доступу «б»: читати можна всі твої документи, а змінювати —
+# Drive — рівень доступу «б»: читати можна всі твої документи, а змінювати —
 # лише файли, які створила сама NUYRA. Це обмеження перевіряє Google, а не ми.
-SCOPES = [
+DRIVE_SCOPES = [
     "https://www.googleapis.com/auth/drive.readonly",  # читати Docs, Sheets, Slides, шукати в Drive
     "https://www.googleapis.com/auth/drive.file",      # створювати й змінювати лише свої файли
 ]
+# Gmail і Calendar: такого вузького дозволу, як drive.file, у Google немає.
+# gmail.compose технічно дозволяє й надсилати, calendar.events — змінювати будь-які події.
+# Тому захист — у самому MCP-сервері: інструментів надсилання, редагування й видалення
+# там просто немає, а створення проходить через картку «Так / Ні».
+GMAIL_SCOPES = [
+    "https://www.googleapis.com/auth/gmail.readonly",  # шукати й читати листи
+    "https://www.googleapis.com/auth/gmail.compose",   # створювати чернетки
+]
+CALENDAR_SCOPES = [
+    "https://www.googleapis.com/auth/calendar.events",  # бачити й створювати події
+]
+SCOPES = DRIVE_SCOPES + GMAIL_SCOPES + CALENDAR_SCOPES
 
 
 class NotAuthorized(Exception):
@@ -39,7 +52,8 @@ def get_credentials():
     """Токен для запитів до Google. Протухлий токен оновлює сам."""
     if not TOKEN_FILE.exists():
         raise NotAuthorized("NUYRA ще не підключена до Google — запусти: python -m mcp_google.auth")
-    creds = Credentials.from_authorized_user_file(str(TOKEN_FILE), SCOPES)
+    # без SCOPES: беремо ті дозволи, що справді видані (старий токен може не мати Gmail)
+    creds = Credentials.from_authorized_user_file(str(TOKEN_FILE))
     if creds.valid:
         return creds
     if creds.expired and creds.refresh_token:
@@ -50,6 +64,19 @@ def get_credentials():
         TOKEN_FILE.write_text(creds.to_json(), encoding="utf-8")
         return creds
     raise NotAuthorized("Вхід у Google недійсний — запусти ще раз: python -m mcp_google.auth")
+
+
+def granted_scopes():
+    """Які дозволи користувач уже дав (записані в google_token.json)."""
+    if not TOKEN_FILE.exists():
+        return set()
+    return set(json.loads(TOKEN_FILE.read_text(encoding="utf-8")).get("scopes", []))
+
+
+def require(scopes, service):
+    """Перед викликом Gmail чи Calendar: якщо дозволу ще немає — зрозуміла помилка."""
+    if not set(scopes) <= granted_scopes():
+        raise NotAuthorized(f"Для {service} потрібен повторний вхід у Google: python -m mcp_google.auth")
 
 
 def login():

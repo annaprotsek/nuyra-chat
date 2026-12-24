@@ -10,7 +10,7 @@ from pydantic import BaseModel
 
 import db
 import knowledge
-from mcp_client import google
+from mcp_client import mcp_servers
 from tools import TOOLS, run_tool
 
 load_dotenv()  # читаємо GROQ_API_KEY з .env
@@ -50,12 +50,14 @@ class ChatRequest(BaseModel):
     message: str
     use_knowledge: bool = True  # перемикач «Файли чату» у полі вводу
     use_web: bool = False       # перемикач «Пошук в інтернеті»
-    use_google: bool = False    # перемикач «Google» (Docs, Sheets, Slides через MCP)
+    services: list[str] = []    # увімкнені MCP-сервери з mcp_servers.json, напр. ["google", "github"]
+    use_google: bool = False    # старий перемикач «Google» = services ["google"]
 
 
 class RegenerateRequest(BaseModel):
     use_knowledge: bool = True
     use_web: bool = False
+    services: list[str] = []
     use_google: bool = False
 
 
@@ -67,6 +69,15 @@ class ActionRequest(BaseModel):
     approve: bool               # «Так» — виконати дію в Google, «Ні» — скасувати
     use_knowledge: bool = True  # перемикачі — для відповіді NUYRA після дії
     use_web: bool = False
+    services: list[str] = []
+
+
+def enabled_services(req):
+    """Які MCP-сервери користувач увімкнув у цьому запиті."""
+    services = set(getattr(req, "services", []) or [])
+    if getattr(req, "use_google", False):
+        services.add("google")
+    return services
 
 
 def get_chat_or_404(chat_id):
@@ -114,18 +125,32 @@ def collect_sources(tool_name, tool_result, sources):
 
 
 MAX_WEB_SOURCES = 5  # скільки сайтів максимум показуємо під відповіддю
-GOOGLE_KINDS = {"document": "doc", "spreadsheets": "sheet", "presentation": "slides"}
+GOOGLE_KINDS = {  # частина посилання → вид чипа (іконка під відповіддю)
+    "docs.google.com/document/": "doc",
+    "docs.google.com/spreadsheets/": "sheet",
+    "docs.google.com/presentation/": "slides",
+    "mail.google.com/": "mail",
+    "google.com/calendar/": "event",
+    "github.com/": "github",
+}
 
 
 def collect_google_source(tool_result, sources):
-    """Файл Google, який NUYRA прочитала чи створила, — чип-посилання під відповіддю.
-    Результати drive_search не беремо: там лише список знайденого, а не прочитане."""
+    """Файл, лист чи подія Google, які NUYRA прочитала чи створила, — чип-посилання під відповіддю.
+    Результати пошуку (drive_search, gmail_search, calendar_list_events) не беремо:
+    там лише список знайденого, а не прочитане."""
     try:
         found = json.loads(tool_result)
     except ValueError:
         return
-    url = found.get("url", "") if isinstance(found, dict) else ""
-    kind = next((k for part, k in GOOGLE_KINDS.items() if f"docs.google.com/{part}/" in url), None)
+    if not isinstance(found, dict):
+        return
+    url = found.get("url") or (found.get("issue") or {}).get("url") or ""  # GitHub: {"issue": {"url"}}
+    if not found.get("title") and "/issues/" in url:
+        found["title"] = "GitHub issue #" + url.rstrip("/").rsplit("/", 1)[-1]
+    if "api.github.com" in url:
+        return  # технічна адреса API, а не сторінка для людини
+    kind = next((k for part, k in GOOGLE_KINDS.items() if part in url), None)
     if not kind or any(s.get("url") == url for s in sources):
         return
     sources.append({"type": "google", "kind": kind, "title": found.get("title") or url, "url": url})
@@ -140,19 +165,14 @@ def keep_cited_sources(answer, sources):
     return [s for s in sources if s.get("type") != "web" or s in keep]
 
 
-def google_tools(use_google):
-    """Інструменти з MCP-сервера Google — і ті, що читають, і ті, що змінюють.
+def mcp_tools(services):
+    """Інструменти з увімкнених MCP-серверів — і ті, що читають, і ті, що змінюють.
     Які з них змінюють, сервер каже анотацією readOnlyHint=False; такі агент
     не виконує сам, а чекає на «Так» від користувача (див. run_agent)."""
-    if not use_google or not google.status()["connected"]:
-        return []
-    try:
-        return google.tools(read_only=False)
-    except Exception:
-        return []  # MCP-сервер не стартував — чат працює і без Google
+    return mcp_servers.tools(services) if services else []
 
 
-# ---------- ✋ дії в Google, які чекають на «Так / Ні» ----------
+# ---------- ✋ дії в MCP-сервісах, які чекають на «Так / Ні» ----------
 
 ACTION_TITLES = {
     "docs_create": "Створити Google-документ",
@@ -161,6 +181,8 @@ ACTION_TITLES = {
     "sheets_append_rows": "Додати рядки в Google-таблицю",
     "slides_create": "Створити Google-презентацію",
     "slides_add_slide": "Додати слайд у Google-презентацію",
+    "gmail_create_draft": "Створити чернетку листа в Gmail (не надсилати)",
+    "calendar_create_event": "Створити подію в Google Calendar",
 }
 PREVIEW_ROWS = 8  # стільки рядків таблиці показуємо в картці
 
@@ -189,7 +211,69 @@ def describe_action(tool, args):
     elif tool == "slides_add_slide":
         fields.append(["Заголовок слайда", str(args.get("title", ""))])
         text = str(args.get("body", ""))
-    return {"title": ACTION_TITLES.get(tool, tool), "fields": fields, "text": text, "rows": rows}
+    elif tool == "gmail_create_draft":
+        fields += [["Кому", str(args.get("to", ""))], ["Тема", str(args.get("subject", ""))]]
+        if args.get("reply_to_message_id"):
+            fields.append(["Відповідь на лист", "так, у тій самій розмові"])
+        text = str(args.get("body", ""))
+    elif tool == "calendar_create_event":
+        when = str(args.get("start", "")).replace("T", " ")
+        if args.get("end"):
+            when += " — " + str(args["end"]).replace("T", " ")
+        fields.append(["Назва", str(args.get("title", ""))])
+        fields.append(["Коли", when + (" (увесь день)" if args.get("all_day") else "")])
+        if args.get("location"):
+            fields.append(["Місце", str(args["location"])])
+        text = str(args.get("description", "")) or None
+    elif tool in ("issue_write", "add_issue_comment"):
+        return describe_github_action(tool, args)
+    if tool not in ACTION_TITLES:
+        return describe_other_action(tool, args)
+    return {"title": ACTION_TITLES[tool], "fields": fields, "text": text, "rows": rows}
+
+
+GITHUB_STATES = {"open": "відкритий", "closed": "закритий"}
+
+
+def describe_github_action(tool, args):
+    """Картка для GitHub: українською, з репозиторієм і номером issue,
+    а якщо модель передала параметр, якого тут немає, — його теж видно (нічого не ховаємо)."""
+    repo = f"{args.get('owner', '?')}/{args.get('repo', '?')}"
+    fields = [["Репозиторій", repo]]
+    known = {"owner", "repo", "method", "issue_number", "title", "body", "state", "labels"}
+    if tool == "add_issue_comment":
+        title = "Додати коментар на GitHub"
+        fields.append(["Issue", f"#{args.get('issue_number', '?')}"])
+    elif args.get("method") == "update":
+        title = "Змінити issue на GitHub"
+        fields.append(["Issue", f"#{args.get('issue_number', '?')}"])
+    else:
+        title = "Створити issue на GitHub"
+    if args.get("title"):
+        fields.append(["Назва", str(args["title"])])
+    if args.get("state"):
+        fields.append(["Стан", GITHUB_STATES.get(str(args["state"]).lower(), str(args["state"]))])
+    if args.get("labels"):
+        fields.append(["Мітки", ", ".join(map(str, args["labels"]))])
+    for key, value in args.items():
+        if key not in known:
+            fields.append([key, value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)])
+    return {"title": title, "fields": fields, "text": str(args.get("body", "")) or None, "rows": None}
+
+
+def describe_other_action(tool, args):
+    """Картка для інструментів інших MCP-серверів: опис від сервера і всі параметри як є."""
+    title, server = mcp_servers.describe(tool)
+    fields = [["Сервіс", server]] if server else []
+    text = None
+    for key, value in args.items():
+        value = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+        if len(value) > 120 and text is None:
+            text = value  # довгий параметр (текст листа, тіло issue) — окремим блоком повністю
+            fields.append([key, f"{len(value)} символів"])
+        else:
+            fields.append([key, value])
+    return {"title": title, "fields": fields, "text": text, "rows": None}
 
 
 def propose_action(tool, arguments_json):
@@ -198,7 +282,8 @@ def propose_action(tool, arguments_json):
         args = json.loads(arguments_json or "{}")
     except ValueError:
         return None
-    return {"tool": tool, "arguments": args, "preview": describe_action(tool, args), "status": "pending"}
+    return {"tool": tool, "server": mcp_servers.owner_id(tool), "arguments": args,
+            "preview": describe_action(tool, args), "status": "pending"}
 
 
 ACTION_STATUS_NOTE = {
@@ -210,7 +295,7 @@ ACTION_STATUS_NOTE = {
 }
 
 
-def available_tools(use_knowledge, use_web, use_google=False):
+def available_tools(use_knowledge, use_web, services=()):
     """Інструменти, які модель може викликати: вимкнені перемикачами — прибираємо,
     тоді модель про них просто не знає. Свої (tools.py) + з MCP-сервера Google."""
     hidden = set()
@@ -218,20 +303,20 @@ def available_tools(use_knowledge, use_web, use_google=False):
         hidden.add("search_knowledge")
     if not use_web:
         hidden.add("search_web")
-    return [t for t in TOOLS if t["function"]["name"] not in hidden] + google_tools(use_google)
+    return [t for t in TOOLS if t["function"]["name"] not in hidden] + mcp_tools(services)
 
 
-def run_agent(history, chat_id, use_knowledge=True, use_web=False, use_google=False, sources=None):
+def run_agent(history, chat_id, use_knowledge=True, use_web=False, services=(), sources=None):
     """Цикл агента: модель або відповідає, або просить викликати інструмент.
     Ми викликаємо його, додаємо результат в історію і питаємо модель знову.
     chat_id — щоб search_knowledge шукав лише у файлах цього чату.
-    Інструменти Google виконує не tools.py, а MCP-сервер (через mcp_client).
-    Інструмент Google, що ЗМІНЮЄ дані, агент не виконує: зупиняється і повертає
+    Інструменти MCP виконує не tools.py, а їхній MCP-сервер (через mcp_client).
+    Інструмент MCP, що ЗМІНЮЄ дані, агент не виконує: зупиняється і повертає
     дію, яку користувач має підтвердити кнопкою «Так».
     Повертає (відповідь, джерела, дія на підтвердження або None)."""
-    tools = available_tools(use_knowledge, use_web, use_google)
-    mcp_names = {t["function"]["name"] for t in google_tools(use_google)}
-    write_names = {name for name in mcp_names if not google.is_read_only(name)}
+    tools = available_tools(use_knowledge, use_web, services)
+    mcp_names = {t["function"]["name"] for t in mcp_tools(services)}
+    write_names = {name for name in mcp_names if not mcp_servers.is_read_only(name)}
     sources = sources if sources is not None else []
     web_searches = 0
     for _ in range(MAX_TOOL_STEPS):
@@ -242,7 +327,7 @@ def run_agent(history, chat_id, use_knowledge=True, use_web=False, use_google=Fa
             # інструменти не потрібні — це фінальна відповідь
             return message.content, keep_cited_sources(message.content, sources), None
 
-        # модель хоче щось змінити в Google — не виконуємо, а питаємо користувача
+        # модель хоче щось змінити (Google, GitHub…) — не виконуємо, а питаємо користувача
         # (якщо змін кілька — беремо першу, решту модель запропонує після відповіді)
         write_call = next((c for c in message.tool_calls if c.function.name in write_names), None)
         action = write_call and propose_action(write_call.function.name, write_call.function.arguments)
@@ -267,7 +352,7 @@ def run_agent(history, chat_id, use_knowledge=True, use_web=False, use_google=Fa
                 # інструменти запису не виконуються НІКОЛИ
                 result = '{"error": "Некоректні параметри — спробуй ще раз"}'
             elif name in mcp_names:
-                result = google.call(name, call.function.arguments)  # виклик через MCP (лише читання)
+                result = mcp_servers.call(name, call.function.arguments)  # виклик через MCP (лише читання)
                 collect_google_source(result, sources)
             else:
                 result = run_tool(name, call.function.arguments, chat_id)
@@ -317,20 +402,29 @@ def web_note(use_web=False):
     )
 
 
-def google_note(use_google=False):
-    """Підказка для моделі: чи доступні Google Docs, Sheets і Slides."""
-    if not use_google:
-        return ("\n\nДоступ до Google вимкнено. Якщо користувач просить щось зробити з його "
-                "Google-документами, таблицями чи презентаціями — порадь увімкнути перемикач «Google».")
-    status = google.status()
-    if not status["connected"]:
-        return f"\n\nGoogle не підключено ({status['reason']}) — скажи про це користувачу."
-    return ("\n\nGoogle підключено: можеш шукати файли в Google Drive (drive_search) і читати "
-            "документи, таблиці й презентації користувача. Якщо назва неточна — спершу знайди файл "
-            "через drive_search. Можеш також створювати документи, таблиці й презентації і "
-            "дописувати в ті, що створила ти. Кожну таку зміну користувач підтверджує кнопкою "
-            "«Так» — тому одразу клади в параметри повний готовий текст чи рядки, пропонуй одну "
-            "зміну за раз і не кажи, що файл уже створено, доки не отримаєш результат.")
+def services_note(services=()):
+    """Підказка для моделі про MCP-сервіси: які увімкнені (з інструкціями від самих
+    серверів), які не підключені, а які користувач може увімкнути."""
+    status = mcp_servers.status()
+    on = [sid for sid in services if status.get(sid, {}).get("connected")]
+    broken = [f"{status[sid]['label']} ({status[sid]['reason']})"
+              for sid in services if sid in status and not status[sid]["connected"]]
+    off = [s["label"] for sid, s in status.items() if sid not in services]
+    note = ""
+    if on:
+        note += "\n\nУвімкнені сервіси: " + ", ".join(status[sid]["label"] for sid in on) + "."
+        for text in mcp_servers.instructions(on):
+            note += "\n- " + text
+        note += ("\nКоли користувач просить щось створити чи змінити в сервісі — НЕ питай дозволу "
+                 "текстом, а одразу викликай потрібний інструмент з повним готовим вмістом: NUYRA сама "
+                 "покаже користувачу картку з цією дією і кнопками «Так / Ні» і виконає її лише після «Так». "
+                 "Пропонуй одну зміну за раз і не кажи, що її вже зроблено, доки не отримаєш результат.")
+    if broken:
+        note += "\n\nНе підключені сервіси: " + "; ".join(broken) + " — скажи про це користувачу, якщо вони потрібні."
+    if off:
+        note += ("\n\nВимкнені сервіси: " + ", ".join(off) + ". Якщо користувач просить щось із них — "
+                 "порадь увімкнути потрібний сервіс під полем вводу.")
+    return note
 
 
 def history_message(m, live_action_id=None):
@@ -358,10 +452,10 @@ def history_message(m, live_action_id=None):
     return [{"role": "assistant", "content": m["content"] + note}]
 
 
-def build_history(messages, chat_id, use_knowledge=True, use_web=False, use_google=False, live_action_id=None):
+def build_history(messages, chat_id, use_knowledge=True, use_web=False, services=(), live_action_id=None):
     """System prompt + історія чату у форматі Groq (лише role і content, без id)."""
     system = (SYSTEM_PROMPT + knowledge_note(chat_id, use_knowledge) + web_note(use_web)
-              + google_note(use_google))
+              + services_note(services))
     history = [{"role": "system", "content": system}]
     for m in messages:
         history += history_message(m, live_action_id)
@@ -373,10 +467,16 @@ def index():
     return FileResponse(INDEX_HTML)  # віддаємо сторінку чату
 
 
+@app.get("/mcp/status")
+def mcp_status():
+    """Стан MCP-серверів з mcp_servers.json: {"google": {"label", "connected", "reason"?}, ...}"""
+    return mcp_servers.status()
+
+
 @app.get("/google/status")
 def google_status():
     """Чи підключений Google (для статусу біля перемикача «Google»)."""
-    return google.status()
+    return mcp_servers.status().get("google", {"connected": False, "reason": "Немає в mcp_servers.json"})
 
 
 @app.get("/chats")
@@ -437,11 +537,12 @@ def send_message(chat_id: int, req: ChatRequest):
     db.decline_pending_actions(chat_id)
     # модель нічого не пам'ятає, тому щоразу надсилаємо всю історію чату
     previous = db.get_messages(chat_id)
-    history = build_history(previous, chat_id, req.use_knowledge, req.use_web, req.use_google)
+    services = enabled_services(req)
+    history = build_history(previous, chat_id, req.use_knowledge, req.use_web, services)
     history.append({"role": "user", "content": text})
 
     try:
-        answer, sources, action = run_agent(history, chat_id, req.use_knowledge, req.use_web, req.use_google)
+        answer, sources, action = run_agent(history, chat_id, req.use_knowledge, req.use_web, services)
     except APIError:
         raise HTTPException(status_code=502, detail="Groq не відповів, спробуй ще раз")
 
@@ -470,8 +571,9 @@ def regenerate(chat_id: int, req: RegenerateRequest | None = None):
 
     old_answer = messages.pop()  # просимо модель відповісти так, ніби старої відповіді не було
     try:
-        history = build_history(messages, chat_id, req.use_knowledge, req.use_web, req.use_google)
-        answer, sources, action = run_agent(history, chat_id, req.use_knowledge, req.use_web, req.use_google)
+        services = enabled_services(req)
+        history = build_history(messages, chat_id, req.use_knowledge, req.use_web, services)
+        answer, sources, action = run_agent(history, chat_id, req.use_knowledge, req.use_web, services)
     except APIError:
         raise HTTPException(status_code=502, detail="Groq не відповів, спробуй ще раз")
 
@@ -481,8 +583,8 @@ def regenerate(chat_id: int, req: RegenerateRequest | None = None):
 
 @app.post("/chats/{chat_id}/actions/{message_id}")
 def answer_action(chat_id: int, message_id: int, req: ActionRequest):
-    """Кнопки «Так / Ні» під карткою дії. «Так» — виконуємо інструмент на MCP-сервері
-    Google; «Ні» — ні. В обох випадках NUYRA потім відповідає новим повідомленням."""
+    """Кнопки «Так / Ні» під карткою дії. «Так» — виконуємо інструмент на його
+    MCP-сервері; «Ні» — ні. В обох випадках NUYRA потім відповідає новим повідомленням."""
     get_chat_or_404(chat_id)
     message = db.get_message(message_id)
     if not message or message["chat_id"] != chat_id or not message["action"]:
@@ -492,7 +594,8 @@ def answer_action(chat_id: int, message_id: int, req: ActionRequest):
 
     action = message["action"]
     if req.approve:
-        raw = google.call(action["tool"], json.dumps(action["arguments"], ensure_ascii=False))
+        raw = mcp_servers.call(action["tool"], json.dumps(action["arguments"], ensure_ascii=False),
+                               server_id=action.get("server", "google"))
         try:
             result = json.loads(raw)
         except ValueError:
@@ -518,8 +621,10 @@ def answer_action(chat_id: int, message_id: int, req: ActionRequest):
     if status == "done":
         collect_google_source(json.dumps(result), sources)
     try:
-        history = build_history(messages, chat_id, req.use_knowledge, req.use_web, True, message_id)
-        answer, sources, next_action = run_agent(history, chat_id, req.use_knowledge, req.use_web, True, sources)
+        # сервер цієї дії лишаємо увімкненим, щоб модель могла продовжити роботу з ним
+        services = enabled_services(req) | {action.get("server", "google")}
+        history = build_history(messages, chat_id, req.use_knowledge, req.use_web, services, message_id)
+        answer, sources, next_action = run_agent(history, chat_id, req.use_knowledge, req.use_web, services, sources)
     except APIError:
         # Groq не відповів — дія вже виконана, тож відповідаємо самі, без моделі
         answer, next_action = action_fallback(status, result), None
